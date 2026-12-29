@@ -143,6 +143,21 @@ struct PreviewPanel: View {
         }?.id
     }
 
+    /// The part whose bone runs nearest to a canvas point. Boxes of parts overlap, and parts of a video all fill the frame, so boxes cannot tell.
+    private func limb(_ at: CGPoint, _ c: Composition, _ fit: Double) -> UUID? {
+        let p = world(at, c, fit), parts = c.layers.filter { $0.part != nil && !$0.locked && !$0.hidden && $0.isActive(at: store.time) }
+        func joint(_ l: Layer) -> SIMD2<Double> { let k = l.contentTime(store.time), a = c.world(l, at: store.time).apply(l.transform.anchorX.at(k), l.transform.anchorY.at(k)); return SIMD2(a.x, a.y) }
+        func far(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { let d = b - a, n = simd_length_squared(d), t = n > 0 ? min(1, max(0, simd_dot(p - a, d) / n)) : 0; return simd_length(p - a - d * t) }
+        var best: (UUID, Double)?
+        for l in parts {
+            let a = joint(l), next = parts.filter { $0.parent == l.id }.map(joint), up = parts.first { $0.id == l.parent }.map(joint)
+            // The last bone of a limb points on in the direction it came from.
+            let ends = next.isEmpty ? [up.map { a + (a - $0) * 0.45 } ?? a] : next, d = ends.map { far(a, $0) }.min()!
+            if d < best?.1 ?? .infinity { best = (l.id, d) }
+        }
+        return best.flatMap { $0.1 * fit < 46 ? $0.0 : nil }
+    }
+
     /// A canvas point in the selected layer's own pixels.
     private func local(_ at: CGPoint, _ l: Layer, _ c: Composition, _ fit: Double) -> Point {
         let p = world(at, c, fit), q = c.world(l, at: store.time).inverse.apply(p.x, p.y)
@@ -165,7 +180,7 @@ struct PreviewPanel: View {
             return
         }
         if ui.canvas == .brush, let l = store.selected, l.part != nil { let p = local(at, l, c, fit); stroke = [p.cg]; paint(c); return }
-        let id = hit(at, c, fit)
+        let id = ui.canvas == .bones ? limb(at, c, fit) : hit(at, c, fit)
         animate(Motion.quick) { if let id { store.select(id) } else { store.selection = [] } }
         if id != nil { Sounds.shared.play(.tap) }
     }
@@ -200,7 +215,7 @@ struct PreviewPanel: View {
             let p = world(v.startLocation, c, fit)
             func far(_ l: Layer) -> Double { let k = l.contentTime(store.time), a = c.world(l, at: store.time).apply(l.transform.anchorX.at(k), l.transform.anchorY.at(k)); return hypot(a.x - p.x, a.y - p.y) * fit }
             let parts = c.layers.filter { $0.part != nil && !$0.locked && $0.isActive(at: store.time) }
-            if let near = parts.min(by: { far($0) < far($1) }), far(near) < 15, store.selection.contains(near.id) { joint = near.id } else if let id = hit(v.startLocation, c, fit), c.layer(id)?.part != nil { store.select(id); from = nil }
+            if let near = parts.min(by: { far($0) < far($1) }), far(near) < 15, store.selection.contains(near.id) { joint = near.id } else if let id = limb(v.startLocation, c, fit) { store.select(id); from = nil }
         }
         if held == nil, ui.canvas == .move, store.selected == nil || !polygon(corners(store.selected!, c)).contains({ let p = world(v.startLocation, c, fit); return CGPoint(x: p.x, y: p.y) }()) {
             if let id = hit(v.startLocation, c, fit) { store.select(id); from = nil }
