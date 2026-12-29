@@ -8,7 +8,25 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  check:
+    name: type check
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report every compiler error at once
+        run: |
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path); PLAT=$(xcrun --sdk iphonesimulator --show-sdk-platform-path)
+          mkdir -p m
+          find Armature -name '*.swift' -print0 | xargs -0 xcrun swiftc -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-simulator -module-name Armature -enable-testing \
+            -emit-module -emit-module-path m/Armature.swiftmodule 2>&1 | tee app.log | grep -E 'error:' | sort -u
+          find Armature -name '*.swift' -print0 | xargs -0 xcrun swiftc -typecheck -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-simulator -module-name Armature 2>&1 | tee -a app.log | grep -E 'error:' | sort -u
+          grep -q 'error:' app.log && exit 1
+          xcrun swiftc -typecheck -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-simulator -I m -F "$PLAT/Developer/Library/Frameworks" -I "$PLAT/Developer/usr/lib" ArmatureTests/*.swift 2>&1 | tee test.log | grep -E 'error:' | sort -u
+          xcrun swiftc -typecheck -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-simulator -F "$PLAT/Developer/Library/Frameworks" -I "$PLAT/Developer/usr/lib" ArmatureUITests/*.swift 2>&1 | tee -a test.log | grep -E 'error:' | sort -u
+          ! grep -q 'error:' test.log
   test:
+    needs: check
     name: ${{ matrix.name }}
     runs-on: macos-26
     timeout-minutes: 35
@@ -43,6 +61,7 @@ jobs:
             shots/
             build-*.log
   ipa:
+    needs: check
     runs-on: macos-26
     timeout-minutes: 30
     steps:
