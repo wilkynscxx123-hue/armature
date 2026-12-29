@@ -8,7 +8,7 @@ enum Icon: String, CaseIterable {
     case plus, close, play, pause, undo, redo, back, search, settings, workspace, export, media, assistant, eye, eyeOff, lock, unlock, star, folder, more, check, history, layers, properties, pin, bone, image, sound, down, sun, moon, brush, erase, tools, timeline, preview, audio, help
 
     init(_ t: Tool) { self = Icon(rawValue: t.rawValue)! }
-    init(_ p: Panel) { self = Icon(rawValue: p.rawValue)! }
+    init(_ p: Panel) { self = p == .graph ? .curves : Icon(rawValue: p.rawValue)! }
 
     var drawing: String {
         switch self {

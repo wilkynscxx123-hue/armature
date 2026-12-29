@@ -1,0 +1,29 @@
+name: Models
+on:
+  workflow_dispatch:
+  push:
+    paths: ["tools/convert_*.py", .github/workflows/model.yml]
+permissions:
+  contents: read
+jobs:
+  convert:
+    name: ${{ matrix.out }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { out: BodyParts, file: parts-full.onnx, script: convert_parts.py }
+          - { out: Upscaler, file: realesr-x4.onnx, script: convert_upscaler.py }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q torch==2.5.0 torchvision==0.20.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q "numpy<2" onnx onnxruntime onnx2torch coremltools scikit-learn onnxsim scikit-image
+      - run: |
+          curl -sSfL -o in.onnx https://raw.githubusercontent.com/wilkynscxx123-hue/lova-editor/main/www/models/${{ matrix.file }}
+          python tools/${{ matrix.script }} in.onnx ${{ matrix.out }}.mlpackage
+          du -sh ${{ matrix.out }}.mlpackage
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.out }}", path: "${{ matrix.out }}.mlpackage" }

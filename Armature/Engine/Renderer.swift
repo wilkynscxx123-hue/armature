@@ -13,6 +13,8 @@ final class Renderer {
         var skip: Set<UUID> = []
         /// Shows only these layers.
         var solo: Set<UUID> = []
+        /// Tints the areas that were invented behind other parts.
+        var rebuilt = false
     }
 
     let frames: FrameSource
@@ -153,9 +155,13 @@ final class Renderer {
 
     private func base(_ l: Layer, _ c: Composition, _ time: Double, _ density: Double, _ pass: Pass) -> (CIImage, Double)? {
         guard var (img, k) = source(l, c, time, density, pass) else { return nil }
-        if let name = l.cutout, let m = frames.file(name) {
+        if let name = l.cutout, let m = name.hasSuffix(".mov") ? frames.image(MediaRef(name: "", file: name, kind: .video, width: 1, height: 1), at: l.sourceTime(content: time) - l.cutoutStart, scale: 1, mode: .nearest) : frames.file(name) {
             let e = img.extent, fit = m.transformed(by: CGAffineTransform(scaleX: e.width / m.extent.width, y: e.height / m.extent.height)).transformed(by: CGAffineTransform(translationX: e.minX, y: e.minY))
             img = Kernels.color("matteAlpha").apply(extent: e, arguments: [img, fit, Float(1), Float(0)]) ?? img
+        }
+        if pass.options.rebuilt, let name = l.part?.rebuiltMask, let m = frames.file(name) {
+            let e = img.extent, fit = m.transformed(by: CGAffineTransform(scaleX: e.width / m.extent.width, y: e.height / m.extent.height)).transformed(by: CGAffineTransform(translationX: e.minX, y: e.minY))
+            img = CIImage(color: CIColor(red: 1, green: 0.2, blue: 0.15)).cropped(to: e).applyingFilter("CISourceAtopCompositing", parameters: ["inputBackgroundImage": img]).applyingFilter("CIBlendWithMask", parameters: ["inputBackgroundImage": img, "inputMaskImage": fit])
         }
         if let key = l.key {
             img = Kernels.color(key.kind == .chroma ? "chromaKey" : "lumaKey").apply(extent: img.extent, arguments: [

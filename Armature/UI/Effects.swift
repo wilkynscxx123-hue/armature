@@ -352,7 +352,10 @@ struct Opening: View {
     var done: () -> Void
     @ObservedObject var pointer: Pointer
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var swing = 0.0, bar = 0.0, joints = 0.0, name = 0.0
+    @State private var swing = 0.0
+    @State private var bar = 0.0
+    @State private var joints = 0.0
+    @State private var name = 0.0
     @State private var spark = Date.distantPast
     @State private var finished = false
     var body: some View {

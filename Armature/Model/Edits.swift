@@ -148,7 +148,7 @@ extension Composition {
 extension Animated {
     mutating func offset(by d: Double) { map { $0 + d } }
     mutating func multiply(by m: Double) { map { $0 * m } }
-    private mutating func map(_ f: (Double) -> Double) {
+    mutating func map(_ f: (Double) -> Double) {
         self = Animated(f(base), keys: keys.map { var k = $0; k.value = f(k.value); return k })
     }
 }

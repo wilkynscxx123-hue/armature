@@ -24,6 +24,26 @@ final class EditorStore: ObservableObject {
     /// Layer that an effect or preset has just landed on.
     @Published private(set) var landed: (layer: UUID, count: Int)?
 
+    /// Long work in progress. The whole editor waits for it, so nothing can change under it.
+    @Published private(set) var work: (text: String, progress: Double)?
+    final class Stop: @unchecked Sendable { var asked = false }
+    private var stopper = Stop()
+
+    /// Runs a job off the main thread, shows how far it is, and reports a failure as a message. nil when it failed or was stopped.
+    func run<T>(_ text: String, _ job: @escaping (_ progress: @escaping (Double) -> Void, _ stop: Stop) throws -> T) async -> T? {
+        guard work == nil else { return nil }
+        pause(); finishGesture()
+        let s = Stop(); stopper = s; work = (text, 0)
+        defer { work = nil }
+        do {
+            return try await Task.detached(priority: .userInitiated) {
+                var last = -1.0
+                return try job({ p in guard p - last > 0.005 else { return }; last = p; Task { @MainActor [weak self] in if self?.work != nil { self?.work?.progress = p } } }, s)
+            }.value
+        } catch is CancellationError { return nil } catch { fail(error.localizedDescription); return nil }
+    }
+    func stopWork() { stopper.asked = true }
+
     struct Problem: Identifiable { let id = UUID(); var text: String }
 
     let library: Library?
@@ -220,6 +240,19 @@ final class EditorStore: ObservableObject {
     func open(_ id: UUID) { guard project.comp(id) != nil, id != compID else { return }; pause(); path.append(compID); compID = id; selection = []; time = 0; Sounds.shared.play(.workspace) }
     func closeComp() { guard let up = path.popLast() else { return }; pause(); compID = up; selection = []; time = 0; Sounds.shared.play(.workspace) }
 
+    /// The picture the home screen shows for this project.
+    func savePoster() {
+        guard let library, !project.rootComp.layers.isEmpty else { return }
+        let c = project.rootComp, img = renderer.image(project, at: min(max(0, c.duration - frame), max(time, c.duration * 0.3)), options: .init(scale: 480 / max(c.width, c.height)))
+        if let g = GPU.cgImage(img) { try? UIImage(cgImage: g).jpegData(compressionQuality: 0.8)?.write(to: library.poster(project.id), options: .atomic) }
+    }
+
+    /// All parts of the separated figure a layer belongs to.
+    func figure(of id: UUID) -> Set<UUID> {
+        guard let tag = comp.layer(id)?.part else { return [] }
+        return Set(layers.filter { $0.part?.figure == tag.figure }.map(\.id))
+    }
+
     // MARK: Properties
 
     /// Sets what the user sees now: a keyframe when the property is animated, otherwise its constant.
@@ -241,13 +274,7 @@ final class EditorStore: ObservableObject {
         guard let id = id ?? selection.first else { return fail("Select a layer, then choose an effect.") }
         let e = d.instance()
         let ok = editLayer(id, "Add \(d.title)", by: author, sound: .effect) { l in
-            if var g = l.graph, let out = g.nodes.first(where: { $0.kind == .output }) {
-                // Lands just before the output, like the end of a stack.
-                let n = NodeGraph.Node(kind: .effect(e), x: out.x, y: out.y + 90), feed = g.wires.first { $0.to == out.id }?.from
-                g.nodes.append(n)
-                if let feed { g.connect(feed, to: n.id) }
-                g.connect(n.id, to: out.id); l.graph = g
-            } else { l.effects.append(e) }
+            if l.graph != nil { l.graph!.append(e) } else { l.effects.append(e) }
         }
         if ok { landed = (id, (landed?.count ?? 0) + 1) }
     }

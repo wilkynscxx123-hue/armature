@@ -187,7 +187,7 @@ struct ShapeSpec: Codable, Hashable {
     var closed = true
 }
 
-enum Content: Codable, Hashable {
+enum LayerContent: Codable, Hashable {
     case media(UUID)
     case text(TextSpec)
     case shape(ShapeSpec)
@@ -226,12 +226,17 @@ struct PartTag: Codable, Hashable {
     var part: BodyPart
     /// File name of a mask that marks pixels the app invented behind other parts.
     var rebuiltMask: String?
+    /// The picture it was cut from, and where in it this part's top left corner lies.
+    var source: UUID?
+    var x = 0.0, y = 0.0
+    /// The same for all parts of one figure.
+    var figure: UUID?
 }
 
 struct Layer: Codable, Hashable, Identifiable {
     var id = UUID()
     var name: String
-    var content: Content
+    var content: LayerContent
     /// Where the layer sits in its composition.
     var start = 0.0
     var duration = 5.0
@@ -254,8 +259,9 @@ struct Layer: Codable, Hashable, Identifiable {
     var graph: NodeGraph?
     var puppet: Puppet?
     var part: PartTag?
-    /// File name of a person or subject mask made by background removal.
+    /// File name of a person or subject mask made by background removal: a picture, or a video that begins at source time `cutoutStart`.
     var cutout: String?
+    var cutoutStart = 0.0
     var motionBlur = false
     var volume = Animated(1), pan = Animated(0)
     var audio = AudioFX()

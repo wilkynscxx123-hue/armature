@@ -102,7 +102,7 @@ indirect enum Dock: Codable, Hashable {
 
 /// Only the arrangement of the editor. It never touches a project.
 struct Workspace: Codable, Hashable, Identifiable {
-    enum Style: String, Codable { case layers, clips, effects, nodes, studio, character }
+    enum Style: String, Codable { case layers, clips, effects, nodes, studio, character, pocket }
     var id: UUID
     var name: String
     var note: String
@@ -146,6 +146,10 @@ struct Workspace: Codable, Hashable, Identifiable {
                   wide: .row(0.62, .stack(0.64, .one(.preview), .one(.timeline)), .stack(0.58, .one(.character), .tabs(.layers, .properties, .graph))),
                   narrow: .stack(0.48, .one(.preview), .stack(0.55, .tabs(.character, .layers, .graph), .one(.timeline))),
                   tools: [.character, .keyframe, .curves, .parent, .effects, .duplicate, .split, .delete], trackHeight: 28),
+        Workspace(id: fixed(7), name: "Pocket", note: "For one thumb: a tall preview, few large buttons, everything else one tab away", style: .pocket,
+                  wide: .stack(0.7, .one(.preview), .row(0.6, .one(.timeline), .tabs(.tools, .properties, .effects))),
+                  narrow: .stack(0.6, .one(.preview), .tabs(.timeline, .tools, .effects, .properties, .assistant)),
+                  tools: [.split, .delete, .effects, .text, .speed, .keyframe], trackHeight: 48),
     ]
 
     func copy(named: String) -> Workspace { var w = self; w.id = UUID(); w.name = named; w.note = "Your own layout"; return w }
