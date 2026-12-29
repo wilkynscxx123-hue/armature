@@ -29,8 +29,9 @@ final class Library: ObservableObject {
     /// Falls back to the previous save when the newest one is damaged.
     func load(_ id: UUID) throws -> Project {
         let d = JSONDecoder(), f = folder(id)
-        do { return try d.decode(Project.self, from: Data(contentsOf: f.appendingPathComponent("project.json"))) } catch {
-            guard let p = try? d.decode(Project.self, from: Data(contentsOf: f.appendingPathComponent("previous.json"))) else { throw error }
+        func read(_ n: String) throws -> Project { var p = try d.decode(Project.self, from: Data(contentsOf: f.appendingPathComponent(n))); try p.check(); p.id = id; return p }
+        do { return try read("project.json") } catch {
+            guard let p = try? read("previous.json") else { throw error }
             return p
         }
     }
@@ -81,8 +82,13 @@ final class Library: ObservableObject {
     // MARK: Import
 
     enum ImportError: LocalizedError {
-        case unreadable(String)
-        var errorDescription: String? { if case .unreadable(let n) = self { return "\(n) is not a picture, video or sound Armature can open." }; return nil }
+        case unreadable(String), tooLarge(String)
+        var errorDescription: String? {
+            switch self {
+            case .unreadable(let n): return "\(n) is not a picture, video or sound Armature can open."
+            case .tooLarge(let n): return "\(n) has more than 250 million pixels, which is more than this device can hold."
+            }
+        }
     }
 
     /// Copies a file into the project and reads what it is.
@@ -93,8 +99,13 @@ final class Library: ObservableObject {
         let title = name ?? url.deletingPathExtension().lastPathComponent, ext = url.pathExtension.lowercased()
         let file = UUID().uuidString + (ext.isEmpty ? "" : "." + ext), target = folder.appendingPathComponent(file)
         try FileManager.default.copyItem(at: url, to: target)
+        var good = false
+        defer { if !good { try? FileManager.default.removeItem(at: target) } }
         if let src = CGImageSourceCreateWithURL(target as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
            let w = p[kCGImagePropertyPixelWidth] as? Double, let h = p[kCGImagePropertyPixelHeight] as? Double {
+            guard w > 0, h > 0 else { throw ImportError.unreadable(url.lastPathComponent) }
+            guard w * h <= 250e6 else { throw ImportError.tooLarge(url.lastPathComponent) }
+            good = true
             // Orientations 5 to 8 are stored on their side.
             let turned = (p[kCGImagePropertyOrientation] as? Int ?? 1) > 4
             let k = min(1, 8192 / max(w, h))
@@ -104,10 +115,11 @@ final class Library: ObservableObject {
         let sound = !asset.tracks(withMediaType: .audio).isEmpty
         if let v = asset.tracks(withMediaType: .video).first {
             let r = CGRect(origin: .zero, size: v.naturalSize).applying(v.preferredTransform)
+            guard r.width != 0, r.height != 0, r.width.isFinite, r.height.isFinite else { throw ImportError.unreadable(url.lastPathComponent) }
+            good = true
             return MediaRef(name: title, file: file, kind: .video, duration: v.timeRange.duration.seconds, width: abs(r.width), height: abs(r.height), hasAudio: sound)
         }
-        if sound { return MediaRef(name: title, file: file, kind: .audio, duration: asset.duration.seconds, hasAudio: true) }
-        try? FileManager.default.removeItem(at: target)
+        if sound { good = true; return MediaRef(name: title, file: file, kind: .audio, duration: asset.duration.seconds, hasAudio: true) }
         throw ImportError.unreadable(url.lastPathComponent)
     }
 

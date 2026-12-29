@@ -70,12 +70,14 @@ final class PCM {
         let part = target.appendingPathExtension("part")
         FileManager.default.createFile(atPath: part.path, contents: nil)
         let file = try FileHandle(forWritingTo: part)
+        defer { try? file.close(); try? FileManager.default.removeItem(at: part) }
         var first = true
         while let s = out.copyNextSampleBuffer() {
             if first {
                 // A track may begin later than the picture. Silence keeps them together.
                 let gap = CMSampleBufferGetPresentationTimeStamp(s).seconds
-                if gap > 0.001, gap < 36000 { try file.write(contentsOf: Data(count: Int(gap * rate) * 8)) }
+                // Written second by second: a damaged file may claim hours.
+                if gap > 0.001, gap < 14400 { for at in stride(from: 0, to: Int(gap * rate), by: 48000) { try file.write(contentsOf: Data(count: min(48000, Int(gap * rate) - at) * 8)) } }
                 first = false
             }
             guard let b = CMSampleBufferGetDataBuffer(s) else { continue }
@@ -85,7 +87,7 @@ final class PCM {
             try file.write(contentsOf: d)
         }
         try file.close()
-        guard reader.status == .completed else { try? FileManager.default.removeItem(at: part); throw reader.error ?? Failure.unreadable }
+        guard reader.status == .completed else { throw reader.error ?? Failure.unreadable }
         _ = try? FileManager.default.removeItem(at: target)
         try FileManager.default.moveItem(at: part, to: target)
     }

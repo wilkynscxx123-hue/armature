@@ -68,11 +68,15 @@ enum Captions {
         return out
     }
 
+    static func read(_ url: URL) throws -> [Line] {
+        guard let n = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, n < 4 << 20 else { throw Failure.badFile }
+        return try parse(String(contentsOf: url, encoding: .utf8))
+    }
     static func parse(_ text: String) throws -> [Line] {
         func time(_ s: Substring) -> Double? {
             let p = s.trimmingCharacters(in: .whitespaces).split(separator: " ").first?.replacingOccurrences(of: ",", with: ".").split(separator: ":") ?? []
             guard (2...3).contains(p.count) else { return nil }
-            var t = 0.0; for q in p { guard let v = Double(q) else { return nil }; t = t * 60 + v }; return t
+            var t = 0.0; for q in p { guard let v = Double(q), v >= 0, v < 1000 else { return nil }; t = t * 60 + v }; return t
         }
         var out: [Line] = []
         for block in text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\u{FEFF}", with: "").components(separatedBy: "\n\n") {
@@ -81,6 +85,7 @@ enum Captions {
             let ends = rows[i].components(separatedBy: "-->")
             guard ends.count == 2, let a = time(Substring(ends[0])), let b = time(Substring(ends[1])), b > a else { continue }
             let said = rows[(i + 1)...].joined(separator: "\n").replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+            if out.count == 5000 { break }
             if !said.isEmpty { out.append(Line(text: said, start: a, end: b)) }
         }
         guard !out.isEmpty else { throw Failure.badFile }

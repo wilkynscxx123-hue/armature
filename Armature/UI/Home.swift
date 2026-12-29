@@ -19,6 +19,9 @@ struct Root: View {
             for f in (try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
         }
         #endif
+        // Exports, shared captions and copies of picked videos must not pile up where nobody sees them.
+        let left = FileManager.default.temporaryDirectory
+        for f in (try? FileManager.default.contentsOfDirectory(at: left, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
         let l = Library()
         if args.contains("-sample"), let p = try? Sample.make(in: l) { try? l.create(p) }
         return l

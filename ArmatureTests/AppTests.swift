@@ -31,6 +31,24 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: l.media(p.id).path).sorted(), ["kept.png", "new.mov"], "the older save still needs kept.png")
     }
 
+    func testHostileFilesAreRepairedOrRefused() throws {
+        XCTAssertEqual("../../etc/x".fileName, "-..-etc-x"); XCTAssertEqual("...".fileName, "Armature"); XCTAssertEqual(String(repeating: "a", count: 999).fileName.count, 60)
+        for bad in ["", "../a.png", "a/b", ".hidden"] { XCTAssertFalse(bad.isPlainFile, bad) }
+        // Out of order, twice at one moment, far too large.
+        let raw = #"{"base":1e300,"keys":[{"id":"\#(UUID())","time":5,"value":-1e300,"ease":{"x1":9,"y1":0,"x2":0,"y2":1},"hold":false},{"id":"\#(UUID())","time":1,"value":2,"ease":{"x1":0,"y1":0,"x2":1,"y2":1},"hold":false},{"id":"\#(UUID())","time":5,"value":3,"ease":{"x1":0,"y1":0,"x2":1,"y2":1},"hold":false}]}"#
+        let a = try JSONDecoder().decode(Animated.self, from: Data(raw.utf8))
+        XCTAssertEqual(a.base, 1e6); XCTAssertEqual(a.keys.map(\.time), [1, 5]); XCTAssertTrue(a.at(3).isFinite); XCTAssertTrue(a.integral(to: 9).isFinite)
+        var e = EffectLibrary.all[0].instance(); let k = try XCTUnwrap(EffectLibrary.all[0].params.first); e.values[k.key] = Animated(1e6); e.values["nonsense"] = Animated(1)
+        let shared = UserPreset(name: "x", effects: [e, EffectInstance(effect: "unknown")], length: 1e300), got = try UserPreset.read(JSONEncoder().encode(shared))
+        XCTAssertEqual(got.effects.count, 1); XCTAssertEqual(got.effects[0].values[k.key]?.base, k.range.upperBound); XCTAssertNil(got.effects[0].values["nonsense"]); XCTAssertEqual(got.length, 36000)
+        XCTAssertThrowsError(try UserPreset.read(Data(count: 5 << 20)))
+        XCTAssertThrowsError(try Captions.parse("1\n00:nan:01 --> 00:inf:02\nHi"))
+        var p = Project(name: "p"); p.fps = 0; p.root = UUID(); p.media = [MediaRef(name: "a", file: "../../secret", kind: .image), MediaRef(name: "b", file: "ok.png", kind: .image)]
+        p.comps[0].layers = [Layer(name: "l", content: .shape({ var s = ShapeSpec(); s.sides = 1 << 40; return s }()), duration: 1e300)]
+        try p.check(); XCTAssertEqual(p.fps, 1); XCTAssertEqual(p.media.map(\.file), ["ok.png"]); XCTAssertEqual(p.root, p.comps[0].id); XCTAssertEqual(p.rootComp.layers[0].duration, 360000)
+        p.comps = []; XCTAssertThrowsError(try p.check())
+    }
+
     func testUndoRedoGesturesAndHistory() {
         let s = EditorStore(Project(name: "t"), library: nil, folder: FileManager.default.temporaryDirectory)
         let l = Layer(name: "a", content: .solid(.white))

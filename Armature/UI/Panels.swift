@@ -300,13 +300,7 @@ struct UserPreset: Codable, Identifiable, Hashable { var id = UUID(); var name: 
     func add(_ p: UserPreset) throws { all.insert(p, at: 0); try save() }
     func remove(_ id: UUID) throws { all.removeAll { $0.id == id }; try save() }
     private func save() throws { try JSONEncoder().encode(all).write(to: url, options: .atomic) }
-    /// Reads a preset file and drops effects this version does not know.
-    func read(_ data: Data) throws -> UserPreset {
-        var p = try JSONDecoder().decode(UserPreset.self, from: data); p.id = UUID(); p.effects = p.effects.filter { EffectLibrary.byID[$0.effect] != nil }
-        guard !p.effects.isEmpty || p.transform != nil else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "This preset uses no effects that Armature knows."]) }
-        return p
-    }
-    func file(_ p: UserPreset) throws -> URL { let u = FileManager.default.temporaryDirectory.appendingPathComponent(p.name.replacingOccurrences(of: "/", with: "-") + ".armaturepreset"); try JSONEncoder().encode(p).write(to: u, options: .atomic); return u }
+    func file(_ p: UserPreset) throws -> URL { let u = FileManager.default.temporaryDirectory.appendingPathComponent(p.name.fileName + ".armaturepreset"); try JSONEncoder().encode(p).write(to: u, options: .atomic); return u }
     /// Keyframes move with the clip: they start at its beginning and stretch to its length.
     static func apply(_ p: UserPreset, to l: inout Layer) {
         let k = p.length > 0 ? l.duration / p.length : 1, inset = l.inset
@@ -371,7 +365,7 @@ struct EffectsPanel: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("Saves the effects and keyframes of the selected layer.") }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .data]) { r in
-            do { let u = try r.get(), ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }; keep(try presets.read(Data(contentsOf: u))) } catch { store.fail("This file is not an Armature preset.") }
+            do { let u = try r.get(), ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }; keep(try UserPreset.read(Data(contentsOf: u, options: .mappedIfSafe))) } catch { store.fail("This file is not an Armature preset.") }
         }
         .sheet(item: Binding(get: { share.map(Shared.init) }, set: { share = $0?.url })) { ShareSheet(items: [$0.url]) }
     }

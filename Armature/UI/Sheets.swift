@@ -104,7 +104,7 @@ struct CaptionSheet: View {
         }
         .task { languages = await Task.detached { Captions.languages }.value; language = languages.first { $0.identifier == Locale.current.identifier } ?? languages.first { $0.language.languageCode == Locale.current.language.languageCode } ?? languages.first ?? .current }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .data]) { r in
-            do { let u = try r.get(), ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }; lines = try Captions.parse(String(contentsOf: u, encoding: .utf8)) } catch { store.fail(error.localizedDescription) }
+            do { let u = try r.get(), ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }; lines = try Captions.read(u) } catch { store.fail(error.localizedDescription) }
         }
         .sheet(item: $share) { ShareSheet(items: [$0.url]) }
         .overlay(alignment: .top) { if let p = store.problem { Notice(text: p.text) { store.problem = nil }.id(p.id) } }
@@ -116,7 +116,7 @@ struct CaptionSheet: View {
         Task { if let r = await AITools.listen(l, store, language: language) { withAnimation(Motion.panel) { lines = r }; Sounds.shared.play(.success) }; listening = false }
     }
     private func add() { let made = Captions.layers(lines.filter { !$0.text.isEmpty }, style: style, comp: store.comp); store.edit("Add captions", sound: .success) { $0.layers.insert(contentsOf: made, at: 0) }; dismiss() }
-    private func export() { let u = FileManager.default.temporaryDirectory.appendingPathComponent("\(store.project.name.replacingOccurrences(of: "/", with: "-")).srt"); do { try Captions.srt(lines).write(to: u, atomically: true, encoding: .utf8); share = Shared(url: u) } catch { store.fail(error.localizedDescription) } }
+    private func export() { let u = FileManager.default.temporaryDirectory.appendingPathComponent(store.project.name.fileName + ".srt"); do { try Captions.srt(lines).write(to: u, atomically: true, encoding: .utf8); share = Shared(url: u) } catch { store.fail(error.localizedDescription) } }
 }
 
 // MARK: Workspaces
@@ -362,8 +362,8 @@ struct ExportSheet: View {
     }
     private func start() {
         saved = (try? JSONEncoder().encode(s)) ?? saved
-        let e = Exporter(renderer: renderer, mixer: mixer), p = project, set = s, name = p.name.replacingOccurrences(of: "/", with: "-")
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name.isEmpty ? "Armature" : name).appendingPathExtension(set.format.fileExtension)
+        let e = Exporter(renderer: renderer, mixer: mixer), p = project, set = s, name = p.name.fileName
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name).appendingPathExtension(set.format.fileExtension)
         begin = Date(); problem = nil; animate(Motion.stage) { progress = 0 }; running = e; UIApplication.shared.isIdleTimerDisabled = true
         Task {
             let r: Result<Void, Error> = await Task.detached(priority: .userInitiated) { Result { var last = 0.0; try e.export(p, set, to: url) { v in guard v - last > 0.004 || v >= 1 else { return }; last = v; Task { @MainActor in if progress != nil { progress = v } } } } }.value

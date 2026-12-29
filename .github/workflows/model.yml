@@ -1,8 +1,6 @@
 name: Models
 on:
   workflow_dispatch:
-  push:
-    paths: ["tools/convert_*.py", .github/workflows/model.yml]
 permissions:
   contents: read
 jobs:
@@ -14,16 +12,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { out: BodyParts, file: parts-full.onnx, script: convert_parts.py }
-          - { out: Upscaler, file: realesr-x4.onnx, script: convert_upscaler.py }
+          - { out: BodyParts, file: parts-full.onnx, sum: 4420d8db8c1f266967c89485786b01209f6d405f320fc0f87e8ced49392cefb5, script: convert_parts.py }
+          - { out: Upscaler, file: realesr-x4.onnx, sum: 1940a93ee08283a0a7286183186357b1688fe9fa8ede74604b424586aaddf112, script: convert_upscaler.py }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with: { python-version: "3.11" }
       - run: pip install -q torch==2.5.0 torchvision==0.20.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q "numpy<2" onnx onnxruntime onnx2torch coremltools scikit-learn onnxsim scikit-image
       - run: |
-          curl -sSfL -o in.onnx https://raw.githubusercontent.com/wilkynscxx123-hue/lova-editor/main/www/models/${{ matrix.file }}
+          curl -sSfL -o in.onnx https://raw.githubusercontent.com/wilkynscxx123-hue/lova-editor/7803e58708d9b0762608cdcd2ebcb317baa3ec4e/www/models/${{ matrix.file }}
+          echo "${{ matrix.sum }}  in.onnx" | sha256sum -c
           python tools/${{ matrix.script }} in.onnx ${{ matrix.out }}.mlpackage
           du -sh ${{ matrix.out }}.mlpackage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: "${{ matrix.out }}", path: "${{ matrix.out }}.mlpackage" }

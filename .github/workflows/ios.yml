@@ -14,7 +14,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Emitting SIL also finds overlapping access and use before initialisation, which a type check leaves out.
       - name: Report every compiler error at once
         run: |
@@ -41,7 +41,7 @@ jobs:
           - { name: iPhone touch tests, device: "iPhone 17", only: "-only-testing:ArmatureUITests" }
           - { name: iPad touch tests, device: "iPad Pro 11-inch", only: "-only-testing:ArmatureUITests" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Test
         run: |
           set -o pipefail
@@ -55,7 +55,7 @@ jobs:
       - name: Collect screenshots
         if: always()
         run: mkdir -p shots && xcrun xcresulttool export attachments --path build/tests.xcresult --output-path shots || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: ${{ matrix.name }}
@@ -67,7 +67,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Archive and package
         run: |
           set -o pipefail
@@ -81,7 +81,7 @@ jobs:
           unzip -tq out/Armature-unsigned.ipa
           file "$APP/Armature"; test -s "$APP/Effects.metallib"
           for k in CFBundleIdentifier MinimumOSVersion CFBundleShortVersionString; do /usr/libexec/PlistBuddy -c "Print $k" "$APP/Info.plist"; done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: ipa

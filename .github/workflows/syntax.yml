@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: |
           swift --version 2>&1 | head -1
           find Armature ArmatureTests ArmatureUITests -name '*.swift' -print0 | xargs -0 -n1 -P4 swiftc -frontend -parse -swift-version 5 2>&1 | tee log | grep 'error:' | sort -u
