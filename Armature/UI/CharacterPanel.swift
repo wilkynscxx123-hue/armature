@@ -10,6 +10,8 @@ struct SmartTools: View {
         Section(title: "Smart tools", startOpen: false) {
             if kind != .audio {
                 row(layer.cutout == nil ? "Remove background" : "Bring background back", "Finds the person or main subject.") { Task { await AITools.cutOut(layer, store) } }
+                row("Blur background", "Keeps the subject sharp.") { background("Blur the background") }
+                row("Replace background", "Puts a colour behind the subject. Drop any picture below it instead.") { background("White background") }
                 row("Improve picture", "Balances brightness, contrast and tint.") { AITools.enhance(layer, store) }
                 row("Separate character", "Cuts a figure into parts you can move.") { ui.sheet = .separate }
                 row("Remove object", layer.masks.isEmpty ? "Add a mask around it first." : "Fills what the masks surround.") { Task { await AITools.remove(layer, store) } }
@@ -26,6 +28,8 @@ struct SmartTools: View {
             }
         }
     }
+    /// The assistant already knows how; its log shows the steps.
+    private func background(_ words: String) { store.select(layer.id); Task { await ui.assistant.ask(words, store); if let t = ui.assistant.entries.last?.trouble { store.fail(t) } } }
     private func row(_ title: String, _ note: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
             VStack(alignment: .leading, spacing: 1) { Text(title).font(Face.label).foregroundStyle(Ink.text); Text(note).font(Face.small).foregroundStyle(Ink.faint) }.frame(maxWidth: .infinity, minHeight: 46, alignment: .leading).contentShape(Rectangle())

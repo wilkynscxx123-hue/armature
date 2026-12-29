@@ -12,7 +12,7 @@ final class AssistantTests: XCTestCase {
             ("Zoom in slowly", [.zoom(1.25, slow: true, t)]), ("rotate 45 degrees", [.rotate(45, t)]), ("Make it black and white", [.effect("noir", 1, t)]),
             ("add camera shake and make it warmer", [.effect("shake", 1, t), .adjust("temperature", 0.35, t)]),
             ("Shake it on the beat", [.onBeat("shake", t)]), ("cut on the beat", [.beats(cut: true)]),
-            ("Remove the background and add an outline", [.background(.remove), .effect("alphaOutline", 1, t)]), ("blur the background", [.background(.blur)]),
+            ("Remove the background and add an outline", [.background(.remove), .effect("alphaOutline", 1, t)]), ("blur the background", [.background(.blur)]), ("White background", [.background(.color(.white))]),
             ("Mute the music", [.volume(0, .sounds)]), ("volume 40%", [.volume(0.4, t)]), ("Make it vertical", [.reframe(1080, 1920)]), ("Add captions", [.captions]),
             ("make the character walk", [.character(.walk, 1)]), ("make her wave", [.character(.wave, 1)]), ("split here", [.split]), ("opacity 50%", [.opacity(0.5, t)]),
             ("slide in from the left", [.slide(-1, 0, in: true, t)]), ("make everything darker", [.adjust("exposure", -0.525, .all)]), ("go to 2.5 seconds", [.seek(2.5)]),
