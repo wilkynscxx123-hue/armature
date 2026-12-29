@@ -262,11 +262,13 @@ struct SettingsSheet: View {
                         HStack { Button("Clear caches") { cleared = Caches.clear() }.buttonStyle(ChipStyle()); if let cleared { Text(cleared).font(Face.small).foregroundStyle(Ink.faint) } }
                         Text("Movement follows the Reduce Motion setting of your device.").font(Face.small).foregroundStyle(Ink.faint)
                         Text(Self.credits).font(Face.small).foregroundStyle(Ink.faint).padding(.vertical, 8).fixedSize(horizontal: false, vertical: true)
+                        DisclosureGroup { Text(Self.licences).font(Face.small).foregroundStyle(Ink.faint).textSelection(.enabled) } label: { Text("Full licence texts").font(Face.label).foregroundStyle(Ink.text) }.tint(Ink.soft).padding(.bottom, 10)
                     }
                 }.padding(.top, 6)
             }
         }.fullScreenCover(isPresented: $showcase) { Showcase().environmentObject(settings).preferredColorScheme(settings.theme.scheme) }
     }
+    static let licences = Bundle.main.url(forResource: "Licences", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
     static let credits = "Body parts: Self-Correction Human Parsing by Peike Li and others, MIT licence. Upscaling: Real-ESRGAN by Xintao Wang and others, BSD 3-Clause licence. Everything else in Armature is its own work or part of iOS."
 }
 
