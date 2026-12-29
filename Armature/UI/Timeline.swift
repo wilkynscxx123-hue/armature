@@ -81,19 +81,17 @@ struct TimelinePanel: View {
             }
             .clipped()
             .simultaneousGesture(MagnifyGesture().onChanged { v in if pinch == nil { pinch = ui.zoom }; ui.zoom = min(900, max(4, pinch! * v.magnification)) }.onEnded { _ in pinch = nil })
-            .dropDestination(for: String.self) { items, at in
-                guard let id = items.first, let d = EffectLibrary.byID[id] else { return false }
-                // Falls on whichever row is under the finger, or the selection.
-                let i = Int((at.y - 30) / (height + 3)), all = rows
-                let t = store.time + (at.x - zero) / z
-                let target = all.indices.contains(i) ? (all[i].first { $0.start <= t && $0.end > t } ?? all[i][0]).id : store.selection.first
-                store.addEffect(d, to: target); settings.used(id)
-                return target != nil
-            }
+            // Empty space takes the effect to the selected layer.
+            .dropDestination(for: String.self) { items, _ in drop(items, on: store.selection.first) }
         }
         .background(Ink.well)
         .moves(Motion.panel, store.layers.map(\.id)).moves(Motion.panel, store.selection).moves(Motion.panel, ui.expanded)
         .accessibilityIdentifier("timeline")
+    }
+
+    private func drop(_ items: [String], on id: UUID?) -> Bool {
+        guard let id, let e = items.first, let d = EffectLibrary.byID[e] else { return false }
+        store.addEffect(d, to: id); settings.used(e); return true
     }
 
     private func scrubbing(_ z: Double) -> some Gesture {
@@ -164,7 +162,11 @@ struct TimelinePanel: View {
             }
             if head > 0 { header(row[0], head) }
         }
-        .frame(height: height).frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: height).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        .dropDestination(for: String.self) { items, at in
+            let t = store.time + (at.x - zero) / z
+            return drop(items, on: (row.first { $0.start <= t && $0.end > t } ?? row[0]).id)
+        }
         .offset(y: drag?.id == row[0].id ? Double(drag!.rows) * (height + 3) : 0).zIndex(drag?.id == row[0].id ? 1 : 0)
     }
 
