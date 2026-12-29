@@ -7,11 +7,24 @@ enum Theme: String, CaseIterable, Identifiable, Codable {
     var scheme: ColorScheme? { self == .dark ? .dark : self == .light ? .light : nil }
 }
 
+/// The change between dark and light: a picture of the old look is drawn away like a window shade. Going light lifts it, going dark pulls the new look down.
+@MainActor
+enum Shade {
+    static func draw(up: Bool) {
+        guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first, let old = w.snapshotView(afterScreenUpdates: false) else { return }
+        old.isUserInteractionEnabled = false; w.addSubview(old)
+        Sounds.shared.play(.panel)
+        if UIAccessibility.isReduceMotionEnabled { UIView.animate(withDuration: 0.2) { old.alpha = 0 } completion: { _ in old.removeFromSuperview() }; return }
+        let m = UIView(frame: old.bounds); m.backgroundColor = .black; old.mask = m
+        UIView.animate(withDuration: 0.62, delay: 0.03, usingSpringWithDamping: 0.92, initialSpringVelocity: 0) { m.frame.origin.y = up ? -old.bounds.height : old.bounds.height } completion: { _ in old.removeFromSuperview() }
+    }
+}
+
 /// Choices that outlive a project.
 @MainActor
 final class Settings: ObservableObject {
     private let store: UserDefaults
-    @Published var theme: Theme { didSet { store.set(theme.rawValue, forKey: "theme") } }
+    @Published var theme: Theme { didSet { store.set(theme.rawValue, forKey: "theme"); if theme != oldValue { Shade.draw(up: theme == .light) } } }
     @Published var advanced: Bool { didSet { store.set(advanced, forKey: "advanced") } }
     @Published var soundOn: Bool { didSet { store.set(soundOn, forKey: "soundOn"); Sounds.shared.volume = soundOn ? soundVolume : 0 } }
     @Published var soundVolume: Double { didSet { store.set(soundVolume, forKey: "soundVolume"); Sounds.shared.volume = soundOn ? soundVolume : 0 } }

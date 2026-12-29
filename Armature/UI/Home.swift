@@ -40,7 +40,6 @@ struct Root: View {
         }
         .tracksPointer(pointer).environmentObject(settings).environmentObject(library)
         .preferredColorScheme(settings.theme.scheme).tint(Ink.markText)
-        .animation(Motion.calm, value: settings.theme)
         .alert("Something went wrong", isPresented: Binding(get: { (problem ?? library.problem) != nil }, set: { if !$0 { problem = nil; library.problem = nil } })) { Button("OK") {} } message: { Text(problem ?? library.problem ?? "") }
     }
 }
