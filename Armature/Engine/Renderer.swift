@@ -203,10 +203,11 @@ final class Renderer {
         guard let g = l.graph else {
             return l.effects.reduce(img) { apply($1, to: $0, time, unit, sample) }
         }
-        var done: [UUID: CIImage] = [:]
+        var done: [UUID: CIImage] = [:], begun = Set<UUID>()
         func value(_ id: UUID) -> CIImage? {
             if let d = done[id] { return d }
-            guard let n = g.nodes.first(where: { $0.id == id }) else { return nil }
+            // The editor refuses loops, but a damaged file may hold one.
+            guard begun.insert(id).inserted, let n = g.nodes.first(where: { $0.id == id }) else { return nil }
             func input(_ i: Int) -> CIImage? { g.wires.first { $0.to == id && $0.input == i }.flatMap { value($0.from) } }
             let out: CIImage?
             switch n.kind {

@@ -146,6 +146,12 @@ final class RenderTests: XCTestCase {
         _ = render(p)
     }
 
+    func testLoopInADamagedNodeGraphEnds() {
+        var l = box(RGBA(r: 1, g: 0, b: 0)), g = NodeGraph(stack: [EffectLibrary.byID["invert"]!.instance(), EffectLibrary.byID["noir"]!.instance()])
+        for i in g.wires.indices { g.wires[i].from = g.wires[i].to }
+        l.graph = g; _ = render(project([l]))
+    }
+
     func testAdjustmentLayerChangesOnlyWhatIsBelow() throws {
         var adj = Layer(name: "a", content: .adjustment); adj.effects = [try XCTUnwrap(EffectLibrary.byID["invert"]).instance()]
         var top = box(RGBA(r: 1, g: 0, b: 0)); top.transform.x = Animated(-60)
