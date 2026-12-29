@@ -28,3 +28,14 @@ extension CIImage {
     /// Values used as they are, without colour matching. For masks and data.
     convenience init(plain cg: CGImage) { self.init(cgImage: cg, options: [.colorSpace: NSNull()]) }
 }
+
+extension GPU {
+    /// Draws a picture so that it stands upright in a texture whose first row is the top, as screens expect.
+    static func draw(_ image: CIImage, to texture: MTLTexture, commands: MTLCommandBuffer) {
+        let r = CGRect(x: 0, y: 0, width: texture.width, height: texture.height)
+        let d = CIRenderDestination(mtlTexture: texture, commandBuffer: commands)
+        d.isFlipped = true
+        d.colorSpace = sRGB
+        _ = try? context.startTask(toRender: image.cropped(to: r), from: r, to: d, at: .zero)
+    }
+}

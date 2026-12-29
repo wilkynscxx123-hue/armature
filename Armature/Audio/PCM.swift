@@ -13,14 +13,15 @@ final class PCM {
     /// Left and right values take turns in the file.
     init(url: URL) throws {
         data = try Data(contentsOf: url, options: .alwaysMapped)
-        count = data.count / 8
+        let total = data.count / 8
+        count = total
         var p: [Float] = []
-        p.reserveCapacity(count / Self.peakStep + 1)
+        p.reserveCapacity(total / Self.peakStep + 1)
         data.withUnsafeBytes { raw in
             let f = raw.bindMemory(to: Float.self)
             var i = 0
-            while i < count {
-                let n = min(Self.peakStep, count - i)
+            while i < total {
+                let n = min(Self.peakStep, total - i)
                 var m: Float = 0
                 vDSP_maxmgv(f.baseAddress! + i * 2, 1, &m, vDSP_Length(n * 2))
                 p.append(m); i += n
