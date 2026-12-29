@@ -27,10 +27,16 @@ struct Ease: Codable, Hashable {
         if x <= 0 { return 0 }
         if self == .linear { return x * x / 2 }
         let u = x >= 1 ? 1 : solve(x), a = min(1, max(0, x1)), b = min(1, max(0, x2)), r = (0.6).squareRoot()
-        return [(-r, 5.0 / 9), (0, 8.0 / 9), (r, 5.0 / 9)].reduce(0) { sum, g in
-            let p = u / 2 * (1 + g.0), v = 1 - p, slope = 3 * v * v * a + 6 * v * p * (b - a) + 3 * p * p * (1 - b)
-            return sum + u / 2 * g.1 * Ease.bezier(p, y1, y2) * slope
+        let points: [(Double, Double)] = [(-r, 5.0 / 9), (0, 8.0 / 9), (r, 5.0 / 9)]
+        var sum = 0.0
+        for (at, weight) in points {
+            let p: Double = u / 2 * (1 + at), v: Double = 1 - p
+            var slope: Double = 3 * v * v * a
+            slope += 6 * v * p * (b - a)
+            slope += 3 * p * p * (1 - b)
+            sum += u / 2 * weight * Ease.bezier(p, y1, y2) * slope
         }
+        return sum
     }
 
     /// Where along the curve x lies.

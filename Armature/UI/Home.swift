@@ -38,14 +38,17 @@ struct Root: View {
                 EditorScreen(project: p, library: library) { library.waitForSaves(); library.reload(); Sounds.shared.play(.menuClose); animate(Motion.stage) { open = nil } }
                     .id(p.id).transition(.asymmetric(insertion: .modifier(active: Gate(open: 0), identity: Gate(open: 1)), removal: .modifier(active: Gate(open: 0), identity: Gate(open: 1)))).zIndex(2)
             } else if started {
-                Home(library: library, pointer: pointer, space: space) { id in
-                    do { let p = try library.load(id); library.tidy(id); Sounds.shared.play(.workspace); animate(Motion.stage) { open = p } } catch { problem = "This project could not be opened. \(error.localizedDescription)" }
-                }.transition(.opacity)
+                Home(library: library, pointer: pointer, space: space, open: show).transition(.opacity)
             } else { Opening(space: space, done: { animate(Motion.stage) { started = true } }, pointer: pointer).transition(.opacity) }
         }
         .tracksPointer(pointer).environmentObject(settings).environmentObject(library)
         .preferredColorScheme(settings.theme.scheme).tint(Ink.markText)
+        .onOpenURL { u in started = true; library.waitForSaves(); library.bring(u, show) }
         .alert("Something went wrong", isPresented: Binding(get: { (problem ?? library.problem) != nil }, set: { if !$0 { problem = nil; library.problem = nil } })) { Button("OK") {} } message: { Text(problem ?? library.problem ?? "") }
+    }
+
+    private func show(_ id: UUID) {
+        do { let p = try library.load(id); library.tidy(id); Sounds.shared.play(.workspace); animate(Motion.stage) { open = p } } catch { problem = "This project could not be opened. \(error.localizedDescription)" }
     }
 }
 
@@ -70,6 +73,8 @@ struct Home: View {
     @State private var naming: Library.Entry?
     @State private var name = ""
     @State private var removing: Library.Entry?
+    @State private var bringing = false
+    @State private var share: URL?
     @State private var shown = false
 
     private var entries: [Library.Entry] { search.isEmpty ? library.entries : library.entries.filter { $0.name.localizedCaseInsensitiveContains(search) } }
@@ -83,7 +88,7 @@ struct Home: View {
                         HStack(spacing: 10) {
                             Logo().foregroundStyle(Ink.text).frame(width: 34, height: 34).matchedGeometryEffect(id: "logo", in: space)
                             Text("Armature").font(.system(size: 17, weight: .semibold).width(.expanded)).foregroundStyle(Ink.text).glint(0.7, every: 9)
-                            Spacer(); ThemeButton(); IconButton(.settings, "Settings") { showSettings = true }.accessibilityIdentifier("settings")
+                            Spacer(); if let w = library.working { Text(w).font(Face.small).foregroundStyle(Ink.soft).glint(0.9, every: 0.4) }; IconButton(.folder, "Open a project file") { bringing = true }; ThemeButton(); IconButton(.settings, "Settings") { showSettings = true }.accessibilityIdentifier("settings")
                         }.padding(.top, 6)
                         if library.entries.isEmpty { first(g.size) } else {
                             HStack(spacing: 10) { DissolveField(prompt: "Search projects", text: $search); Button("New project") { making = true }.buttonStyle(FilledStyle()).fixedSize().accessibilityIdentifier("new-project") }.padding(.top, wide ? 90 : 60)
@@ -98,8 +103,20 @@ struct Home: View {
         .onAppear { withAnimation(UIAccessibility.isReduceMotionEnabled ? Motion.calm : .spring(response: 0.6, dampingFraction: 0.8)) { shown = true } }
         .sheet(isPresented: $making) { NewProjectSheet(library: library) { id in making = false; open(id) }.environmentObject(settings).preferredColorScheme(settings.theme.scheme).presentationDetents([.medium, .large]) }
         .sheet(isPresented: $showSettings) { SettingsSheet().environmentObject(settings).preferredColorScheme(settings.theme.scheme) }
+        .sheet(item: Binding(get: { share.map(Shared.init) }, set: { share = $0?.url })) { ShareSheet(items: [$0.url]) }
+        .fileImporter(isPresented: $bringing, allowedContentTypes: [.armature, .data]) { r in if case .success(let u) = r { library.bring(u, open) } }
         .alert("Rename project", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) { TextField("Name", text: $name); Button("Rename") { if let n = naming, !name.isEmpty { library.rename(n.id, name) } }; Button("Cancel", role: .cancel) {} }
         .confirmationDialog("Delete “\(removing?.name ?? "")”? Its media goes too, and this cannot be undone.", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) { Button("Delete project", role: .destructive) { if let r = removing { animate(Motion.panel) { library.delete(r.id) }; Sounds.shared.play(.menuClose) } } }
+    }
+
+    private func pack(_ id: UUID) {
+        guard library.working == nil else { return }
+        library.working = "Packing"
+        Task {
+            let l = library, r = await Task.detached { Result { try l.pack(id) } }.value
+            l.working = nil
+            switch r { case .success(let u): share = u; case .failure(let e): l.problem = "The project could not be packed. \(e.localizedDescription)" }
+        }
     }
 
     private func first(_ s: CGSize) -> some View {
@@ -119,7 +136,7 @@ struct Home: View {
             }
         }
         .buttonStyle(PressStyle(sound: nil)).opacity(shown ? 1 : 0).offset(y: shown ? 0 : 26).animation(UIAccessibility.isReduceMotionEnabled ? Motion.calm : Motion.panel.delay(Double(min(i, 10)) * 0.04), value: shown)
-        .contextMenu { Button("Rename") { naming = e; name = e.name }; Button("Duplicate") { library.duplicate(e.id) }; Button("Delete", role: .destructive) { removing = e } }
+        .contextMenu { Button("Rename") { naming = e; name = e.name }; Button("Duplicate") { library.duplicate(e.id) }; Button("Share with its media") { pack(e.id) }; Button("Delete", role: .destructive) { removing = e } }
         .accessibilityLabel("Project \(e.name)").accessibilityIdentifier("project-\(e.name)")
     }
 }
@@ -137,6 +154,8 @@ private struct NewProjectSheet: View {
     @State private var shape = "9:16"
     @State private var fps = 30.0
     @State private var short = 1080.0
+    @State private var template: Template?
+    private var size: CGSize { let p = shape.split(separator: ":").compactMap { Double($0) }, k = short / min(p[0], p[1]); return CGSize(width: (p[0] * k / 2).rounded() * 2, height: (p[1] * k / 2).rounded() * 2) }
     private static let shapes: [(String, String)] = [("9:16", "Reels, Shorts"), ("1:1", "Square"), ("4:5", "Portrait post"), ("16:9", "Widescreen"), ("4:3", "Classic"), ("21:9", "Cinema")]
     var body: some View {
         Sheet(title: "New project") {
@@ -149,12 +168,16 @@ private struct NewProjectSheet: View {
                     } } }
                     Choice(items: [(720.0, "720p"), (1080, "1080p"), (1440, "1440p"), (2160, "4K")], value: short) { short = $0 }
                     Choice(items: [24.0, 25, 30, 50, 60].map { ($0, "\(Int($0)) fps") }, value: fps) { fps = $0 }
-                    Button("Create project") {
-                        let p = shape.split(separator: ":").compactMap { Double($0) }, k = short / min(p[0], p[1]), n = name.trimmingCharacters(in: .whitespaces)
-                        let x = Project(name: n.isEmpty ? "Untitled" : n, width: (p[0] * k / 2).rounded() * 2, height: (p[1] * k / 2).rounded() * 2, fps: fps)
-                        do { try library.create(x); made(x.id) } catch { library.problem = "The project could not be created. \(error.localizedDescription)" }
-                    }.buttonStyle(FilledStyle()).accessibilityIdentifier("create")
+                    TemplateRow(width: size.width, height: size.height, picked: $template)
+                    if template != nil { Text("Swap the coloured layers for your own: select one, open Media and choose “Put in”.").font(Face.small).foregroundStyle(Ink.soft) }
                 }.padding(18)
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button("Create project") {
+                    let n = name.trimmingCharacters(in: .whitespaces), title = n.isEmpty ? template?.title ?? "Untitled" : n
+                    let x = template?.build(name: title, width: size.width, height: size.height, fps: fps) ?? Project(name: title, width: size.width, height: size.height, fps: fps)
+                    do { try library.create(x); made(x.id) } catch { library.problem = "The project could not be created. \(error.localizedDescription)" }
+                }.buttonStyle(FilledStyle()).accessibilityIdentifier("create").frame(maxWidth: .infinity).padding(12).background(Ink.panel)
             }
         }
     }

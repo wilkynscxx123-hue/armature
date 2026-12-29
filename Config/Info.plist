@@ -8,5 +8,9 @@
 <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>NSPhotoLibraryAddUsageDescription</key><string>Armature saves the videos and images you export to your photo library.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>Armature turns speech in your clips into captions, on this device.</string>
+<key>NSMicrophoneUsageDescription</key><string>Armature records your voice onto the timeline when you tap Record voice.</string>
+<key>UTExportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>app.armature.project</string><key>UTTypeDescription</key><string>Armature project</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>armature</string></array></dict></dict></array>
+<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Armature project</string><key>LSItemContentTypes</key><array><string>app.armature.project</string></array><key>LSHandlerRank</key><string>Owner</string><key>CFBundleTypeRole</key><string>Editor</string></dict></array>
+<key>LSSupportsOpeningDocumentsInPlace</key><false/>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
 </dict></plist>

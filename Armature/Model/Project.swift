@@ -233,6 +233,8 @@ struct PartTag: Codable, Hashable {
     var figure: UUID?
 }
 
+struct Look: Codable, Hashable { var file: String; var name: String; var amount = 1.0 }
+
 struct Layer: Codable, Hashable, Identifiable {
     var id = UUID()
     var name: String
@@ -263,6 +265,7 @@ struct Layer: Codable, Hashable, Identifiable {
     var cutout: String?
     var cutoutStart = 0.0
     var motionBlur = false
+    var look: Look?
     var volume = Animated(1), pan = Animated(0)
     var audio = AudioFX()
     var hidden = false, locked = false, muted = false

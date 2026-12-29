@@ -90,7 +90,14 @@ final class Exporter {
             var settings: [String: Any] = [AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height)]
             settings[AVVideoColorPropertiesKey] = GPU.videoLabel
             // Some devices have no ProRes encoder. HEVC keeps transparency too.
-            let codec: AVVideoCodecType = s.format == .hevc ? .hevc : s.format == .mp4 ? .h264 : s.transparent ? (.proRes4444.works ? .proRes4444 : .hevcWithAlpha) : (.proRes422.works ? .proRes422 : .hevc)
+            let codec: AVVideoCodecType
+            switch s.format {
+            case .hevc: codec = .hevc
+            case .mp4: codec = .h264
+            default:
+                let best = s.transparent ? AVVideoCodecType.proRes4444 : .proRes422
+                codec = best.works ? best : s.transparent ? .hevcWithAlpha : .hevc
+            }
             settings[AVVideoCodecKey] = codec
             if ![.proRes4444, .proRes422].contains(codec) {
                 let h264 = codec == .h264, perPixel = s.format == .mov ? 0.35 : (h264 ? 0.08 : 0.05) + s.quality * (h264 ? 0.2 : 0.12)

@@ -81,6 +81,7 @@ extension Layer {
         sourceStart = sourceStart.within(-1e6...1e6); cutoutStart = cutoutStart.within(-1e6...1e6); speed = speed.within(-100...100)
         if cutout?.isPlainFile == false { cutout = nil }
         if part?.rebuiltMask?.isPlainFile == false { part?.rebuiltMask = nil }
+        if look?.file.isPlainFile == false { look = nil }
         effects.removeAll { EffectLibrary.byID[$0.effect] == nil }
         switch content {
         case .text(var s): s.size = s.size.within(1...4000); s.strokeWidth = s.strokeWidth.within(0...1000); s.shadowBlur = s.shadowBlur.within(0...1000); s.extrude = s.extrude.within(0...1000); content = .text(s)

@@ -272,6 +272,20 @@ final class EditorStore: ObservableObject {
         focus = p
     }
 
+    /// Puts other media into a layer. Its size on the canvas, timing, movement, masks and effects stay.
+    @discardableResult
+    func replace(_ id: UUID, with ref: MediaRef) -> Bool {
+        guard let l = comp.layer(id), ref.kind != .audio, ref.width > 0, ref.height > 0 else { fail("Choose a picture or video to put in this layer."); return false }
+        let old = Renderer.size(of: l, in: project, comp: comp), k = max(old.width / ref.width, old.height / ref.height)
+        guard k > 0 else { fail("This layer has no picture to replace."); return false }
+        return editLayer(id, "Put \(ref.name) in \(l.name)", sound: .addLayer) { l in
+            l.content = .media(ref.id); l.name = ref.name; l.cutout = nil; l.part = nil; l.puppet = nil; l.sourceStart = 0
+            for q in [Prop.scaleX, .scaleY] { l[q]?.multiply(by: k) }
+            for q in [Prop.anchorX, .anchorY] { l[q]?.multiply(by: 1 / k) }
+            for m in l.masks.indices { for q in [MaskProp.x, .y, .width, .height, .feather, .expansion] { l.masks[m][q].multiply(by: 1 / k) } }
+        }
+    }
+
     func addEffect(_ d: EffectDef, to id: UUID? = nil, by author: Author = .you) {
         guard let id = id ?? selection.first else { return fail("Select a layer, then choose an effect.") }
         let e = d.instance()

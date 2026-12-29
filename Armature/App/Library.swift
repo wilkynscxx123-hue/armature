@@ -8,6 +8,7 @@ final class Library: ObservableObject {
     struct Entry: Identifiable, Hashable { var id: UUID; var name: String; var modified: Date; var duration: Double; var size: CGSize }
     @Published private(set) var entries: [Entry] = []
     @Published var problem: String?
+    @Published var working: String?
     let root: URL
     private let work = DispatchQueue(label: "library", qos: .utility)
 

@@ -9,12 +9,15 @@ protocol FrameSource: AnyObject {
     func image(_ ref: MediaRef, at time: Double, scale: Double, mode: FrameMode) -> CIImage?
     /// A mask or other helper picture stored with the project.
     func file(_ name: String) -> CIImage?
+    func look(_ name: String) -> ColorLook?
 }
+extension FrameSource { func look(_ name: String) -> ColorLook? { nil } }
 
 /// Reads a project's media folder.
 final class MediaStore: FrameSource {
     let folder: URL
     private var videos: [String: VideoReader] = [:]
+    private var looks: [String: ColorLook] = [:]
     private let images = NSCache<NSString, CIImage>()
     private let lock = NSLock()
 
@@ -42,6 +45,12 @@ final class MediaStore: FrameSource {
     }
 
     func file(_ name: String) -> CIImage? { still(name, 1) }
+    func look(_ name: String) -> ColorLook? {
+        lock.lock(); defer { lock.unlock() }
+        if let l = looks[name] { return l }
+        let l = try? ColorLook.read(folder.appendingPathComponent(name)); looks[name] = l
+        return l
+    }
 
     private func still(_ name: String, _ scale: Double) -> CIImage? {
         let key = "\(name) \(scale)" as NSString

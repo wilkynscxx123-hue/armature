@@ -185,6 +185,9 @@ final class Assistant: ObservableObject {
             let ids = Set(targets(.sounds, store, visual: false).map(\.id))
             guard !ids.isEmpty else { store.fail("There is no sound to clean."); return nil }
             return store.edit("Clean up sound", by: who) { c in for i in c.layers.indices where ids.contains(c.layers[i].id) { c.layers[i].audio.denoise = 0.7; c.layers[i].audio.voice = 0.5 } } ? "Reduced noise and lifted the voice" : nil
+        case .duck:
+            guard let l = store.selected else { store.fail("Select the clip with the voice first."); return nil }
+            return await AITools.duck(l, store, by: who) ? "Lowered the other sounds while \(l.name) speaks" : nil
         case .captions:
             guard let l = targets(.sounds, store, visual: false).first else { store.fail("There is no speech to caption."); return nil }
             guard let lines = await AITools.listen(l, store, language: .current) else { return nil }
@@ -254,11 +257,11 @@ struct Request {
         case fade(in: Bool, out: Bool, Target), zoom(Double, slow: Bool, Target), slide(Double, Double, in: Bool, Target), spin(Double, Target), rotate(Double, Target), scale(Double, Target), move(Double, Double, Target), centre(Target), opacity(Double, Target)
         case speed(Double, Target), speedRamp(String, Target), reverse(Target), freeze, split, delete(Target), duplicate(Target)
         case addText(String, TextSpec.Move?, TextSpec.Unit?), animateText(TextSpec.Move, TextSpec.Unit?), background(Backdrop), enhance, upscale, beats(cut: Bool), onBeat(String, Target)
-        case volume(Double, Target), cleanSound, captions, reframe(Double, Double), character(CharacterMove, Double), seek(Double), rename(String)
+        case volume(Double, Target), cleanSound, duck, captions, reframe(Double, Double), character(CharacterMove, Double), seek(Double), rename(String)
     }
     var acts: [Act] = [], unknown: [String] = []
 
-    static let vocabulary = "add <effect name>, make it cinematic, fade in, fade out, zoom in slowly, zoom out, slide in from the left, spin, rotate 45 degrees, make it bigger, make it smaller, move left, opacity 50%, slow motion, speed up, reverse, freeze, split, delete, duplicate, brighter, darker, warmer, cooler, more contrast, more saturation, black and white, add the text \"words\", make the text rise word by word, remove the background, blur the background, enhance, upscale, find the beats, cut on the beat, shake on the beat, mute, volume 50%, clean up the sound, add captions, make it vertical, make it square, make it landscape, make the character walk, wave, blink, breathe, dance, stronger, softer"
+    static let vocabulary = "add <effect name>, lower the music under my voice, make it cinematic, fade in, fade out, zoom in slowly, zoom out, slide in from the left, spin, rotate 45 degrees, make it bigger, make it smaller, move left, opacity 50%, slow motion, speed up, reverse, freeze, split, delete, duplicate, brighter, darker, warmer, cooler, more contrast, more saturation, black and white, add the text \"words\", make the text rise word by word, remove the background, blur the background, enhance, upscale, find the beats, cut on the beat, shake on the beat, mute, volume 50%, clean up the sound, add captions, make it vertical, make it square, make it landscape, make the character walk, wave, blink, breathe, dance, stronger, softer"
 
     private static let colors: [String: RGBA] = ["white": .white, "black": .black, "red": RGBA(r: 0.85, g: 0.15, b: 0.12), "blue": RGBA(r: 0.12, g: 0.35, b: 0.8), "green": RGBA(r: 0.1, g: 0.6, b: 0.25), "yellow": RGBA(r: 0.96, g: 0.8, b: 0.15), "orange": RGBA(r: 0.95, g: 0.5, b: 0.1), "pink": RGBA(r: 0.95, g: 0.5, b: 0.65), "purple": RGBA(r: 0.45, g: 0.2, b: 0.65), "grey": RGBA(r: 0.5, g: 0.5, b: 0.5), "gray": RGBA(r: 0.5, g: 0.5, b: 0.5)]
     /// Everyday words for looks and effects. Longer phrases are tried first.
@@ -320,6 +323,7 @@ struct Request {
             if has("remove", "delete", "erase", "cut out", "without", "no", "transparent", "get rid of") { return .background(.remove) }
         }
         if has("cut out", "cutout", "isolate") { return .background(.remove) }
+        if has("duck", "ducking", "under the voice", "under my voice", "when i speak", "while i speak") { return .duck }
         if has("caption", "captions", "subtitles", "subtitle", "transcribe") { return .captions }
         if has("noise", "clean up", "hiss") && has("sound", "audio", "voice", "noise", "hiss"), !has("add") { return .cleanSound }
         if has("mute", "silence", "silent") { return .volume(0, t) }

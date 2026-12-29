@@ -78,6 +78,7 @@ struct PropertiesPanel: View {
                     if l.mediaID != nil || l.compID != nil { speed(l) }
                     if !l.effects.isEmpty || l.graph != nil { effects(l) }
                     if !l.masks.isEmpty { masks(l) }
+                    LookSection(layer: l)
                     blending(l)
                     if l.mediaID != nil { SmartTools(layer: l) }
                     if settings.advanced { linking(l) }
@@ -229,6 +230,36 @@ struct PropertiesPanel: View {
             Toggle(isOn: Binding(get: { s.stroke != nil }, set: { v in set { $0.stroke = v ? .white : nil } })) { Text("Outline").font(Face.label).foregroundStyle(Ink.soft) }.tint(Ink.markText).frame(minHeight: 44)
             if let k = s.stroke { RGBARow(title: "Outline colour", value: k) { v in set { $0.stroke = v } } }
             if s.stroke != nil || s.kind == .line { row("Line width", s.strokeWidth, 0...120, 8, \.strokeWidth) }
+        }
+    }
+}
+
+/// Colour looks from .cube files.
+struct LookSection: View {
+    var layer: Layer
+    @EnvironmentObject var store: EditorStore
+    @State private var choosing = false
+    var body: some View {
+        if ![.null, .adjustment].contains(layer.content) {
+            Section(title: "Colour look", startOpen: layer.look != nil) {
+                if let k = layer.look {
+                    ValueRow(title: k.name, value: k.amount, range: 0...1, initial: 1, unit: "%", factor: 100, digits: 0) { v in store.liveLayer(layer.id, "Colour look") { $0.look?.amount = v } } done: { store.finishGesture() }
+                }
+                HStack {
+                    Button(layer.look == nil ? "Import a .cube file" : "Change") { choosing = true }.buttonStyle(ChipStyle())
+                    if layer.look != nil { Button("Remove") { store.editLayer(layer.id, "Remove colour look") { $0.look = nil } }.buttonStyle(ChipStyle()) }
+                    Spacer()
+                }.padding(.horizontal, 12)
+            }
+            .fileImporter(isPresented: $choosing, allowedContentTypes: [.data]) { r in
+                do {
+                    let u = try r.get(), ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
+                    _ = try ColorLook.read(u)
+                    let name = UUID().uuidString + ".cube"
+                    try FileManager.default.copyItem(at: u, to: store.media.folder.appendingPathComponent(name))
+                    store.editLayer(layer.id, "Colour look", sound: .effect) { $0.look = Look(file: name, name: String(u.deletingPathExtension().lastPathComponent.prefix(40))) }
+                } catch { store.fail(error.localizedDescription) }
+            }
         }
     }
 }
@@ -482,11 +513,13 @@ actor EffectPreviews {
 struct MediaPanel: View {
     @EnvironmentObject var store: EditorStore
     @EnvironmentObject var ui: EditorUI
+    @State private var replacing = false
     var body: some View {
         if store.project.media.isEmpty { Hint(icon: .media, title: "No media yet", text: "Use the yellow button to bring in videos, pictures and sounds.") } else {
             ScrollView {
+                if let l = store.selected, l.content != .null, l.content != .adjustment { Choice(items: [(false, "Add as a new layer"), (true, "Put in \(l.name)")], value: replacing) { replacing = $0 }.padding(.horizontal, 10) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 150), spacing: 8)], spacing: 10) {
-                    ForEach(store.project.media.filter { $0.name != "" }) { m in MediaTile(ref: m, art: ui.art) { place(m) } }
+                    ForEach(store.project.media.filter { $0.name != "" }) { m in MediaTile(ref: m, art: ui.art) { if replacing, let l = store.selected { if store.replace(l.id, with: m) { replacing = false } } else { place(m) } } }
                     ForEach(store.project.comps.filter { $0.id != store.project.root && !store.project.contains(store.compID, in: $0.id) }) { c in
                         Button { store.add(Layer(name: c.name, content: .comp(c.id), start: store.time, duration: max(0.5, c.duration))) } label: { VStack(alignment: .leading, spacing: 5) { ZStack { Rectangle().fill(Ink.raised); IconView(.nest, size: 26).foregroundStyle(Ink.soft) }.aspectRatio(1.35, contentMode: .fit).clipShape(Notched(cut: 7)); Text(c.name).font(Face.small).foregroundStyle(Ink.text).lineLimit(1) } }.buttonStyle(PressStyle(sound: nil))
                     }
@@ -565,10 +598,14 @@ struct SoundPanel: View {
         if let l = store.selected, let ref = l.mediaID.flatMap({ store.project.mediaRef($0) }), ref.hasAudio {
             ScrollView {
                 VStack(spacing: 0) {
+                    VoiceRow()
                     Section(title: "Level") {
                         PropRow(layer: l, prop: .volume, title: "Volume", range: 0...2, initial: 1, unit: "%", factor: 100, digits: 0)
                         PropRow(layer: l, prop: .pan, title: "Balance", range: -1...1, unit: "%", factor: 100, digits: 0)
                         HStack { Button(l.muted ? "Unmute" : "Mute") { store.editLayer(l.id, l.muted ? "Unmute" : "Mute") { $0.muted.toggle() } }.buttonStyle(ChipStyle()); Button("Fade in and out") { store.editLayer(l.id, "Fade sound") { let a = $0.inset, b = a + $0.duration, f = min(0.6, $0.duration / 3), v = $0.volume.at(a + $0.duration / 2); $0.volume = Animated(v, keys: [.init(time: a, value: 0), .init(time: a + f, value: v), .init(time: b - f, value: v), .init(time: b, value: 0)]) } }.buttonStyle(ChipStyle()); Button("Find beats") { Task { await AITools.findBeats(l, store) } }.buttonStyle(ChipStyle()); Spacer() }
+                    }
+                    Section(title: "Voice over music") {
+                        HStack { Button("Lower other sounds while this speaks") { Task { await AITools.duck(l, store) } }.buttonStyle(ChipStyle()); Spacer() }.padding(.horizontal, 12)
                     }
                     Section(title: "Clean up") { row(l, "Less noise", l.audio.denoise, 0...1, \.denoise); row(l, "Clear voice", l.audio.voice, 0...1, \.voice) }
                     Section(title: "Equaliser") { ForEach(Array(["60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "14 kHz"].enumerated()), id: \.offset) { i, n in ValueRow(title: n, value: l.audio.eq[i], range: -18...18, unit: " dB", digits: 0) { v in store.liveLayer(l.id, "Equaliser") { $0.audio.eq[i] = v } } done: { store.finishGesture() } } }
@@ -580,7 +617,7 @@ struct SoundPanel: View {
                     }
                 }.padding(.bottom, 70)
             }
-        } else { Hint(icon: .sound, title: "No sound selected", text: "Select a clip with sound to change its level, clean it up or find its beats.") }
+        } else { VStack(spacing: 0) { VoiceRow(); Hint(icon: .sound, title: "No sound selected", text: "Select a clip with sound to change its level, clean it up or find its beats.") } }
     }
     private func row(_ l: Layer, _ t: String, _ v: Double, _ r: ClosedRange<Double>, _ p: WritableKeyPath<AudioFX, Double>) -> some View { ValueRow(title: t, value: v, range: r, unit: "%", factor: 100, digits: 0) { n in store.liveLayer(l.id, t) { $0.audio[keyPath: p] = n } } done: { store.finishGesture() } }
 }

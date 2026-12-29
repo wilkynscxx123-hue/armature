@@ -8,6 +8,8 @@ final class Player {
     private var token = 0
     private var origin = 0.0, startedAt: CFTimeInterval = 0
     private(set) var isPlaying = false
+    /// While a voice is recorded the recorder owns the sound session.
+    static var isRecording = false, isSilent = false
 
     init() {
         engine.attach(node)
@@ -25,7 +27,8 @@ final class Player {
         origin = t; startedAt = CACurrentMediaTime(); isPlaying = true
         token += 1
         let mine = token, chunk = 9600
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
+        node.volume = Self.isSilent ? 0 : 1
+        if !Self.isRecording { try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers) }
         try? AVAudioSession.sharedInstance().setActive(true)
         try? engine.start()
         guard engine.isRunning else { return }

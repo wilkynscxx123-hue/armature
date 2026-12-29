@@ -173,6 +173,7 @@ final class Renderer {
             let m = Drawing.masks(l.masks, at: time, extent: img.extent, density: k)
             img = Kernels.color("matteAlpha").apply(extent: img.extent, arguments: [img, m, Float(1), Float(0)]) ?? img
         }
+        if let k = l.look, k.amount > 0, let look = frames.look(k.file) { img = look.apply(to: img, k.amount) }
         if let p = l.puppet, !p.pins.isEmpty { img = PuppetWarp.apply(p, to: img, at: time, density: k) }
         return (img, k)
     }

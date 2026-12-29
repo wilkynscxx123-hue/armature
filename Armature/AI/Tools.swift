@@ -55,6 +55,41 @@ enum AITools {
         }
     }
 
+    /// Lowers every other sound while this clip speaks. The result is ordinary volume keyframes.
+    @discardableResult
+    static func duck(_ l: Layer, _ store: EditorStore, by author: EditorStore.Author = .you) async -> Bool {
+        guard let ref = l.mediaID.flatMap({ store.project.mediaRef($0) }), ref.hasAudio else { store.fail("Select the clip with the voice."); return false }
+        var others: Set<UUID> = []
+        for o in store.layers where o.id != l.id && !o.muted && !o.locked && o.start < l.end && o.end > l.start {
+            if let m = o.mediaID, store.project.mediaRef(m)?.hasAudio == true { others.insert(o.id) }
+        }
+        guard !others.isEmpty else { store.fail("There is no other sound under this clip."); return false }
+        var solo = store.project; solo.edit(store.compID) { $0.layers = [l] }
+        let only = solo, mixer = store.mixer, comp = store.compID, first = Int(l.start * PCM.rate), n = Int(Ducker.step * PCM.rate)
+        guard let spans = await store.run("Listening for the voice", { progress, stop -> [ClosedRange<Double>] in
+            var level: [Float] = []; let total = max(1, Int(l.duration / Ducker.step))
+            while level.count < total {
+                if stop.asked { throw CancellationError() }
+                let x = mixer.render(only, comp: comp, first: first + level.count * n, count: n * 20)
+                for k in 0..<20 {
+                    var power: Float = 0
+                    for i in (k * n)..<((k + 1) * n) { let v = (x.left[i] + x.right[i]) / 2; power += v * v }
+                    level.append(sqrt(power / Float(n)))
+                }
+                progress(Double(level.count) / Double(total))
+            }
+            let s = Ducker.spans(Array(level.prefix(total)))
+            guard !s.isEmpty else { throw Problem("No voice was heard in this clip.") }
+            return s
+        }) else { return false }
+        return store.edit("Lower sounds under \(l.name)", by: author, sound: .success) { c in
+            for i in c.layers.indices where others.contains(c.layers[i].id) {
+                let shift = l.start - c.layers[i].start + c.layers[i].inset
+                c.layers[i].volume = Ducker.lower(c.layers[i].volume, during: spans.map { ($0.lowerBound + shift)...($0.upperBound + shift) }, to: 0.25)
+            }
+        }
+    }
+
     /// Cuts the selected clips, or every picture clip, on the beat markers.
     static func cutOnBeats(_ store: EditorStore, every n: Int = 2, by author: EditorStore.Author = .you) -> Bool {
         let beats = store.comp.markers.filter(\.isBeat).map(\.time).sorted().enumerated().filter { $0.offset % n == 0 }.map(\.element)
