@@ -109,7 +109,7 @@ struct TemplateRow: View {
                 }
                 .aspectRatio(width / height, contentMode: .fit).frame(height: 120).clipShape(Notched(cut: 7)).overlay(Notched(cut: 7).strokeBorder(picked == t ? Ink.mark : Ink.line, lineWidth: picked == t ? 2.5 : 1))
                 Text(t?.title ?? "Empty").font(Face.small).foregroundStyle(picked == t ? Ink.text : Ink.soft)
-            }
+            }.contentShape(Rectangle())
         }.buttonStyle(PressStyle()).accessibilityLabel(t?.title ?? "Empty project").accessibilityAddTraits(picked == t ? .isSelected : []).accessibilityIdentifier("template-\(t?.rawValue ?? "empty")")
     }
 }

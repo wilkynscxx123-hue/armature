@@ -57,8 +57,8 @@ private struct Gate: ViewModifier, Animatable {
     var open: Double
     var animatableData: Double { get { open } set { open = newValue } }
     func body(content: Content) -> some View {
-        // Drawn over the editor. A mask around it left text undrawn after the first opening.
-        content.scaleEffect(0.94 + 0.06 * open).overlay {
+        // Drawn over the editor, which stays untouched: a mask and scale around it left some text undrawn after opening.
+        content.overlay {
             GeometryReader { g in
                 let h = max(0, g.size.height * (1 - open) / 2)
                 VStack(spacing: 0) { Ink.desk.frame(height: h); Spacer(minLength: 0); Ink.desk.frame(height: h) }

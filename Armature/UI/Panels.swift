@@ -17,7 +17,7 @@ struct ToolsPanel: View {
                             .foregroundStyle(isOn(t) ? Ink.markText : Ink.text).frame(maxWidth: .infinity, minHeight: 58).contentShape(Rectangle())
                     }.buttonStyle(PressStyle()).accessibilityIdentifier("tool-\(t.rawValue)")
                 }
-            }.padding(8)
+            }.padding(8).padding(.trailing, ui.isWide ? 0 : 74)
         }
         .shakes(store.failures)
     }

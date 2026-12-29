@@ -64,7 +64,9 @@ struct Showcase: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 6)], spacing: 6) { ForEach(UISound.allCases) { s in Button { Sounds.shared.play(s) } label: { Text(s.title).font(Face.label).foregroundStyle(Ink.text).frame(maxWidth: .infinity, minHeight: 44).background(Ink.raised, in: Notched(cut: 5)) }.buttonStyle(PressStyle(sound: nil)) } }
                     }
                 }.padding(20).frame(maxWidth: 760).frame(maxWidth: .infinity)
-            }.lamp(pointer)
+            }
+            // Keeps the clock and battery readable over what scrolls by.
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Ink.desk, ignoresSafeAreaEdges: .top) }.lamp(pointer)
             if opening {
                 Opening(space: space, done: { animate(Motion.stage) { opening = false } }, pointer: pointer).transition(.opacity)
             }

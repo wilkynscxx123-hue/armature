@@ -18,7 +18,7 @@ final class EditorUI: ObservableObject {
     @Published var showRebuilt = false
     /// A panel the layout does not hold, shown over it for a moment.
     @Published var extra: Panel?
-    var isWide = false
+    @Published var isWide = false
     func open(_ p: Panel, in w: Workspace) { if (isWide ? w.wide : w.narrow).panels.contains(p) { showPanel(p) } else { extra = p } }
     let assistant = Assistant()
     let art: ClipArt
@@ -53,9 +53,9 @@ struct EditorScreen: View {
                 DockView(dock: isWide ? settings.current.wide : settings.current.narrow, path: [], change: { change($0, isWide) })
                     .padding(.horizontal, isWide ? 5 : 0).padding(.bottom, isWide ? 5 : 0)
             }
-            .overlay(alignment: isWide ? .bottomLeading : .bottom) {
+            .overlay(alignment: isWide ? .bottomLeading : .bottomTrailing) {
                 if !ui.arranging {
-                    GooMenu(items: addItems, open: $ui.adding).padding(isWide ? 22 : 14).offset(x: isWide ? g.size.width * 0.34 : 0)
+                    GooMenu(items: addItems, open: $ui.adding, corner: !isWide).padding(isWide ? 22 : 14).offset(x: isWide ? g.size.width * 0.34 : 0)
                 }
             }
         }
@@ -109,7 +109,7 @@ struct EditorScreen: View {
     }
 
     private func bar(_ isWide: Bool) -> some View {
-        HStack(spacing: isWide ? 4 : 0) {
+        HStack(spacing: isWide ? 4 : 1) {
             IconButton(.back, "Projects") { store.pause(); store.finishGesture(); store.savePoster(); close() }.accessibilityIdentifier("close-project")
             Button { name = store.project.name; naming = true } label: { Text(store.project.name).font(Face.heading).foregroundStyle(Ink.text).lineLimit(1).frame(minHeight: 44) }.accessibilityHint("Renames the project")
             Spacer(minLength: 4)

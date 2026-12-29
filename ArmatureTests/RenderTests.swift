@@ -171,25 +171,29 @@ final class RenderTests: XCTestCase {
 
     // MARK: Every effect
 
-    /// Each effect must change the picture, each of its parameters must matter, and it must keep a full frame opaque where it should.
+    /// Each effect must change the picture and each of its parameters must matter, in at least one of a few moments and settings.
+    /// The clip is wide and leaves room around it, so shadows, outlines and corners show.
     private func check(_ effects: [EffectDef]) {
-        let (m, base) = clip()
-        func shot(_ e: EffectInstance?) -> Pixels {
-            var l = base
-            if e != nil { l.transform.scaleX = Animated(0.8); l.transform.scaleY = Animated(0.8) } else { l.transform.scaleX = Animated(0.8); l.transform.scaleY = Animated(0.8) }
-            l.effects = e.map { [$0] } ?? []
-            var p = project([l], side: 160); p.media = [m]
-            return render(p, 0.73)
+        let m = MediaRef(name: "clip", file: "x", kind: .video, duration: 10, width: 900, height: 600)
+        func shot(_ e: EffectInstance?, _ t: Double) -> Pixels {
+            var l = Layer(name: "clip", content: .media(m.id)); l.effects = e.map { [$0] } ?? []
+            var p = project([l], side: 1080); p.media = [m]
+            return render(p, t, scale: 0.15)
         }
-        let plain = shot(nil)
+        let times = [0.73, 0.2, 1.31, 2.1, 2.9], plain = times.map { shot(nil, $0) }
+        // Untouched pictures differ by less than 0.001 through rounding.
         for d in effects {
-            let normal = shot(d.instance())
-            XCTAssertGreaterThan(normal.distance(plain), 0.05, "\(d.id) does nothing")
+            XCTAssertTrue(times.indices.contains { shot(d.instance(), times[$0]).distance(plain[$0]) > 0.01 }, "\(d.id) does nothing")
             for p in d.params {
-                // Speeds and similar need company: zero amounts hide them, so test around the normal settings.
-                let looks = [p.range.lowerBound, p.range.lowerBound + (p.range.upperBound - p.range.lowerBound) * 0.37, p.initial, p.range.upperBound].map { shot(d.instance([p.key: $0])) }
-                let most = looks.dropFirst().map { $0.distance(looks[0]) }.max() ?? 0
-                XCTAssertGreaterThan(most, 0.004, "\(d.id): \(p.title) does nothing")
+                // A speed matters only when the thing it moves is on, so the other settings vary too.
+                let company = [d.instance()] + [0.15, 0.8].map { k in d.instance(Dictionary(uniqueKeysWithValues: d.params.map { ($0.key, $0.range.lowerBound + ($0.range.upperBound - $0.range.lowerBound) * k) })) }
+                let matters = company.contains { base in times.contains { t in
+                    let looks = [0, 0.37, 0.62, 1].map { k -> Pixels in
+                        var e = base; e.values[p.key] = Animated(p.range.lowerBound + (p.range.upperBound - p.range.lowerBound) * k); return shot(e, t)
+                    }
+                    return looks.dropFirst().contains { $0.distance(looks[0]) > 0.004 }
+                } }
+                XCTAssertTrue(matters, "\(d.id): \(p.title) does nothing")
             }
         }
     }
@@ -216,7 +220,8 @@ final class RenderTests: XCTestCase {
         let (m, base) = clip()
         for id in ["glow", "gaussian", "halftone", "pixellate", "dropShadow"] {
             var l = base; l.transform.scaleX = Animated(0.6); l.transform.scaleY = Animated(0.6)
-            l.effects = [try XCTUnwrap(EffectLibrary.byID[id]).instance()]
+            // Dots finer than the pixels they are compared at would only test the comparison.
+            l.effects = [try XCTUnwrap(EffectLibrary.byID[id]).instance(id == "halftone" ? ["size": 40] : [:])]
             var p = project([l]); p.media = [m]
             let small = renderer.image(p, at: 0.5, options: .init(scale: 1)), large = renderer.image(p, at: 0.5, options: .init(scale: 2))
             let r = CGRect(x: 0, y: 0, width: 50, height: 50)
@@ -287,7 +292,8 @@ final class RenderTests: XCTestCase {
             for unit in TextSpec.Unit.allCases {
                 func at(_ p: Double) -> Pixels { shot { $0.move = move; $0.unit = unit; $0.progress = Animated(p) } }
                 XCTAssertGreaterThan(at(0).distance(plain), 1, "\(move) \(unit) starts hidden")
-                XCTAssertGreaterThan(at(0.4).distance(plain), 0.1, "\(move) \(unit) is under way")
+                // Typing has no in-between for a single unit.
+                if (move, unit) != (.typewriter, .whole) { XCTAssertGreaterThan(at(0.4).distance(plain), 0.1, "\(move) \(unit) is under way") }
                 if move != .wave { XCTAssertLessThan(at(1).distance(plain), 0.3, "\(move) \(unit) ends as plain text") }
             }
         }

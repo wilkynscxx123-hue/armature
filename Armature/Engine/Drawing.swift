@@ -191,7 +191,9 @@ enum Drawing {
 
     /// Seconds the whole reveal takes.
     static func revealLength(_ s: TextSpec) -> Double {
-        s.move == .none ? 0 : s.moveDuration + s.stagger * Double(max(0, layout(s).units.count - 1))
+        // A typed letter appears at once, so only the pauses between letters take time.
+        if s.move == .typewriter { return max(0.01, s.stagger * Double(layout(s).units.count)) }
+        return s.move == .none ? 0 : s.moveDuration + s.stagger * Double(max(0, layout(s).units.count - 1))
     }
 
     static func text(_ s: TextSpec, at c: Double, density: Double) -> CIImage? {

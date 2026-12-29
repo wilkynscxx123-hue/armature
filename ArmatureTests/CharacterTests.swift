@@ -93,7 +93,7 @@ final class CharacterTests: XCTestCase {
     func testEveryPresetMovesTheFigureAndStaysEditable() throws {
         let out = try CharacterReader.separate(Doll.reading(), wanted: all, rebuild: true, folder: folder, name: "doll") { _ in }
         // The doll has no face, so its head doubles as eyes and mouth.
-        let head = try XCTUnwrap(out.layers.first { $0.part?.part == .head })
+        let head = try XCTUnwrap(out.layers.first { [.head, .face].contains($0.part?.part) })
         let layers = out.layers + [BodyPart.eyes, .mouth].map { p in var l = head; l.id = UUID(); l.part?.part = p; return l }
         for preset in CharacterMove.allCases {
             var c = Composition(name: "", width: 400, height: 640); c.layers = layers
