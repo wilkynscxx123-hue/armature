@@ -23,6 +23,14 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(Project.self, from: Data(contentsOf: l.folder(p.id).appendingPathComponent("previous.json"))).name, "Good", "a broken file never replaces the good copy")
     }
 
+    func testTidyKeepsEverythingEitherSaveStillUses() throws {
+        let l = library(); var p = Project(name: "Files"); p.media = [MediaRef(name: "a", file: "kept.png", kind: .image)]
+        try l.create(p); p.media.append(MediaRef(name: "b", file: "new.mov", kind: .video)); p.media.removeFirst(); try l.save(p)
+        for n in ["kept.png", "new.mov", "orphan.mov"] { try Data([1]).write(to: l.media(p.id).appendingPathComponent(n)) }
+        l.tidy(p.id)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: l.media(p.id).path).sorted(), ["kept.png", "new.mov"], "the older save still needs kept.png")
+    }
+
     func testUndoRedoGesturesAndHistory() {
         let s = EditorStore(Project(name: "t"), library: nil, folder: FileManager.default.temporaryDirectory)
         let l = Layer(name: "a", content: .solid(.white))

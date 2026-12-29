@@ -34,7 +34,7 @@ struct Root: View {
                     .id(p.id).transition(.asymmetric(insertion: .modifier(active: Gate(open: 0), identity: Gate(open: 1)), removal: .modifier(active: Gate(open: 0), identity: Gate(open: 1)))).zIndex(2)
             } else if started {
                 Home(library: library, pointer: pointer, space: space) { id in
-                    do { let p = try library.load(id); Sounds.shared.play(.workspace); animate(Motion.stage) { open = p } } catch { problem = "This project could not be opened. \(error.localizedDescription)" }
+                    do { let p = try library.load(id); library.tidy(id); Sounds.shared.play(.workspace); animate(Motion.stage) { open = p } } catch { problem = "This project could not be opened. \(error.localizedDescription)" }
                 }.transition(.opacity)
             } else { Opening(space: space, done: { animate(Motion.stage) { started = true } }, pointer: pointer).transition(.opacity) }
         }

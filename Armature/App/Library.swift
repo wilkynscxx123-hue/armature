@@ -51,6 +51,14 @@ final class Library: ObservableObject {
     }
     func waitForSaves() { work.sync {} }
 
+    /// Deletes media that neither saved copy of the project mentions, such as masks of undone separations. Only for a project that is not open,
+    /// because an open one can still undo back to them.
+    func tidy(_ id: UUID) {
+        let f = folder(id), saved = ["project.json", "previous.json"].compactMap { try? String(contentsOf: f.appendingPathComponent($0), encoding: .utf8) }
+        guard !saved.isEmpty else { return }
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: media(id).path)) ?? [] where !saved.contains(where: { $0.contains(name) }) { try? FileManager.default.removeItem(at: media(id).appendingPathComponent(name)) }
+    }
+
     func create(_ p: Project) throws { try save(p); reload() }
 
     func rename(_ id: UUID, _ name: String) { change(id) { $0.name = name } }
