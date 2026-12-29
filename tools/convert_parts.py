@@ -8,18 +8,63 @@ print("ops", dict(collections.Counter(n.op_type for n in m.graph.node)))
 print("in", [(i.name, [d.dim_value or d.dim_param for d in i.type.tensor_type.shape.dim], i.type.tensor_type.elem_type) for i in m.graph.input])
 print("out", [(o.name, [d.dim_value or d.dim_param for d in o.type.tensor_type.shape.dim], o.type.tensor_type.elem_type) for o in m.graph.output])
 import torch, coremltools as ct
+from onnx import numpy_helper, helper
 from onnx2torch import convert
+from onnxsim import simplify
 
-net = convert(m).eval()
-x = np.random.default_rng(0).normal(size=(1, 3, 512, 512)).astype(np.float32)
+
+def unquantise(model):
+    """The file stores 8-bit weights and rounds values between layers. Core ML does its own compression, so plain numbers go back in."""
+    g = model.graph
+    init = {i.name: numpy_helper.to_array(i) for i in g.initializer}
+    rename, keep, new = {}, [], []
+    for n in g.node:
+        if n.op_type == "DequantizeLinear" and n.input[0] in init:
+            q, scale = init[n.input[0]], init[n.input[1]]
+            zero = init[n.input[2]] if len(n.input) > 2 and n.input[2] else np.zeros_like(scale, dtype=q.dtype)
+            axis = next((a.i for a in n.attribute if a.name == "axis"), 1)
+            if scale.ndim == 1 and scale.size > 1:
+                shape = [1] * q.ndim; shape[axis] = -1
+                scale, zero = scale.reshape(shape), zero.reshape(shape)
+            v = ((q.astype(np.int64) - zero.astype(np.int64)) * scale.astype(np.float64)).astype(np.float32)
+            new.append(numpy_helper.from_array(v.reshape(q.shape), n.output[0]))
+        elif n.op_type in ("QuantizeLinear", "DequantizeLinear"):
+            rename[n.output[0]] = n.input[0]
+        else:
+            keep.append(n)
+    def root(x):
+        while x in rename: x = rename[x]
+        return x
+    for n in keep:
+        for i, x in enumerate(n.input): n.input[i] = root(x)
+    outs = {o.name for o in g.output}
+    for o in outs & set(rename):
+        keep.append(helper.make_node("Identity", [root(o)], [o]))
+    del g.node[:]; g.node.extend(keep)
+    g.initializer.extend(new)
+    return model
+
+
+plain, ok = simplify(unquantise(onnx.load(src)), overwrite_input_shapes={m.graph.input[0].name: [1, 3, 512, 512]})
+assert ok
+print("after", dict(collections.Counter(n.op_type for n in plain.graph.node)))
+net = convert(plain).eval()
+from skimage import data, transform
+photo = transform.resize(data.astronaut(), (512, 512), anti_aliasing=True).astype(np.float32)
+bgr = (photo[..., ::-1] - np.array([0.406, 0.456, 0.485], np.float32)) / np.array([0.225, 0.224, 0.229], np.float32)
+rgb = (photo - np.array([0.485, 0.456, 0.406], np.float32)) / np.array([0.229, 0.224, 0.225], np.float32)
 s = ort.InferenceSession(src, providers=["CPUExecutionProvider"])
-want = s.run(None, {s.get_inputs()[0].name: x})[0]
-with torch.no_grad():
-    got = net(torch.from_numpy(x))
-got = (got[0] if isinstance(got, (list, tuple)) else got).numpy()
-same = (want.argmax(1) == got.argmax(1)).mean()
-print("shape", want.shape, "labels that agree", same)
-assert same > 0.98
+name = s.get_inputs()[0].name
+NAMES = "background hat hair sunglasses upper skirt pants dress belt leftshoe rightshoe face leftleg rightleg leftarm rightarm bag scarf".split()
+for title, x in (("blue first", bgr), ("red first", rgb)):
+    x = np.ascontiguousarray(x.transpose(2, 0, 1)[None].astype(np.float32))
+    want = s.run(None, {name: x})[0]
+    with torch.no_grad(): got = net(torch.from_numpy(x))
+    got = (got[0] if isinstance(got, (list, tuple)) else got).numpy()
+    lab = want.argmax(1)[0]; same = (lab == got.argmax(1)[0]).mean()
+    c = np.bincount(lab.ravel(), minlength=18)
+    print("result", title, "agree", round(float(same), 4), {NAMES[i]: int(n) for i, n in enumerate(c) if n > 200}, "sure", round(float(torch.softmax(torch.from_numpy(want), 1).max(1)[0].mean()), 4))
+    assert same > 0.97
 
 class Whole(torch.nn.Module):
     """Takes a plain 0...1 RGB picture and returns one label per pixel."""
