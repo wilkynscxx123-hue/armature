@@ -12,11 +12,13 @@ struct Root: View {
     /// Made once, although SwiftUI may build this view several times. Tests begin with an empty app, or with what the last test left.
     private static let shared: Library = {
         let args = ProcessInfo.processInfo.arguments
+        #if DEBUG
         if args.contains("-fresh") {
             UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier!)
             let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             for f in (try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
         }
+        #endif
         let l = Library()
         if args.contains("-sample"), let p = try? Sample.make(in: l) { try? l.create(p) }
         return l
