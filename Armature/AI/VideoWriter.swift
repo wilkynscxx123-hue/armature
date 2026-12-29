@@ -16,7 +16,8 @@ final class VideoWriter {
         hevc[AVVideoCompressionPropertiesKey] = [AVVideoAverageBitRateKey: Int(self.size.width * self.size.height * fps * 0.2), AVVideoMaxKeyFrameIntervalDurationKey: 1]
         // Not every device can encode HEVC with transparency. ProRes 4444 is larger but always keeps it.
         var other = base; other[AVVideoCodecKey] = alpha ? AVVideoCodecType.proRes4444 : .h264
-        guard let settings = [hevc, other].first(where: { writer.canApply(outputSettings: $0, forMediaType: .video) }) else { throw Exporter.Failure.writer("This device cannot encode video of this size.") }
+        let maker = writer
+        guard let settings = [hevc, other].first(where: { maker.canApply(outputSettings: $0, forMediaType: .video) }) else { throw Exporter.Failure.writer("This device cannot encode video of this size.") }
         input = AVAssetWriterInput(mediaType: .video, outputSettings: settings); input.expectsMediaDataInRealTime = false
         pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferMetalCompatibilityKey as String: true,
