@@ -141,7 +141,8 @@ final class RenderTests: XCTestCase {
         let id = try XCTUnwrap(p.precompose([p.rootComp.layers[0].id], in: p.root, name: "in"))
         near(render(p)[100, 100], [0, 0, 255, 255])
         let inner = try XCTUnwrap(p.rootComp.layer(id)?.compID)
-        p.edit(inner) { $0.layers.append(Layer(name: "loop", content: .comp(p.root))) }
+        let root = p.root
+        p.edit(inner) { $0.layers.append(Layer(name: "loop", content: .comp(root))) }
         _ = render(p)
     }
 
