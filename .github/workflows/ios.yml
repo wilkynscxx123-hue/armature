@@ -16,9 +16,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: engine tests, device: "iPhone 17 Pro", only: ArmatureTests }
-          - { name: iPhone touch tests, device: "iPhone 17", only: ArmatureUITests }
-          - { name: iPad touch tests, device: "iPad Pro 11-inch", only: ArmatureUITests }
+          - { name: render tests, device: "iPhone 17 Pro", only: "-only-testing:ArmatureTests/RenderTests" }
+          - { name: other engine tests, device: "iPhone 17 Pro", only: "-only-testing:ArmatureTests -skip-testing:ArmatureTests/RenderTests" }
+          - { name: iPhone touch tests, device: "iPhone 17", only: "-only-testing:ArmatureUITests" }
+          - { name: iPad touch tests, device: "iPad Pro 11-inch", only: "-only-testing:ArmatureUITests" }
     steps:
       - uses: actions/checkout@v4
       - name: Test
@@ -29,7 +30,7 @@ jobs:
           UDID=$(xcrun simctl list devices available | grep -F "${{ matrix.device }}" | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$UDID" || true
           xcodebuild test -project Armature.xcodeproj -scheme Armature -destination "id=$UDID" \
-            -only-testing:${{ matrix.only }} -derivedDataPath build/dd -resultBundlePath build/tests.xcresult \
+            ${{ matrix.only }} -derivedDataPath build/dd -resultBundlePath build/tests.xcresult \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-test.log | grep -E 'error:|Test Case.*(passed|failed)|skipped|Executed|MEASURE|\*\* '
       - name: Collect screenshots
         if: always()
