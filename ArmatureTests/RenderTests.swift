@@ -28,6 +28,16 @@ struct Pixels {
     }
     /// Top left origin.
     subscript(_ x: Int, _ y: Int) -> [Int] { let i = (y * w + x) * 4; return data[i..<(i + 4)].map(Int.init) }
+    /// Every block of n by n pixels as one.
+    func averaged(_ n: Int) -> Pixels {
+        var o = self; o.w = w / n; o.h = h / n; o.data = [UInt8](repeating: 0, count: o.w * o.h * 4)
+        for y in 0..<o.h { for x in 0..<o.w { for c in 0..<4 {
+            var sum = 0
+            for j in 0..<n { for i in 0..<n { sum += Int(data[((y * n + j) * w + x * n + i) * 4 + c]) } }
+            o.data[(y * o.w + x) * 4 + c] = UInt8(sum / (n * n))
+        } } }
+        return o
+    }
     /// Mean difference per channel, 0...255.
     func distance(_ o: Pixels) -> Double { zip(data, o.data).reduce(0.0) { $0 + abs(Double($1.0) - Double($1.1)) } / Double(data.count) }
 }
@@ -178,6 +188,8 @@ final class RenderTests: XCTestCase {
         func shot(_ e: EffectInstance?, _ t: Double) -> Pixels {
             var l = Layer(name: "clip", content: .media(m.id)); l.effects = e.map { [$0] } ?? []
             var p = project([l], side: 1080); p.media = [m]
+            // Shadows are black, so they need something lighter to fall on.
+            p.edit(p.root) { $0.background = RGBA(r: 0.5, g: 0.5, b: 0.5) }
             return render(p, t, scale: 0.15)
         }
         let times = [0.73, 0.2, 1.31, 2.1, 2.9], plain = times.map { shot(nil, $0) }
@@ -220,13 +232,37 @@ final class RenderTests: XCTestCase {
         let (m, base) = clip()
         for id in ["glow", "gaussian", "halftone", "pixellate", "dropShadow"] {
             var l = base; l.transform.scaleX = Animated(0.6); l.transform.scaleY = Animated(0.6)
-            // Dots finer than the pixels they are compared at would only test the comparison.
-            l.effects = [try XCTUnwrap(EffectLibrary.byID[id]).instance(id == "halftone" ? ["size": 40] : [:])]
+            l.effects = [try XCTUnwrap(EffectLibrary.byID[id]).instance()]
             var p = project([l]); p.media = [m]
-            let small = renderer.image(p, at: 0.5, options: .init(scale: 1)), large = renderer.image(p, at: 0.5, options: .init(scale: 2))
-            let r = CGRect(x: 0, y: 0, width: 50, height: 50)
-            let a = Pixels(small.applyingFilter("CILanczosScaleTransform", parameters: ["inputScale": 0.25]), r), b = Pixels(large.applyingFilter("CILanczosScaleTransform", parameters: ["inputScale": 0.125]), r)
-            XCTAssertLessThan(a.distance(b), 8, id)
+            p.edit(p.root) { $0.background = RGBA(r: 0.5, g: 0.5, b: 0.5) }
+            // Finished pixels are compared, as a preview and an export would show them.
+            let far = render(p, 0.5, scale: 1).averaged(4).distance(render(p, 0.5, scale: 2).averaged(8))
+            print("MEASURE preview and export differ", id, far)
+            for k in [1.0, 2] { keep(renderer.image(p, at: 0.5, options: .init(scale: k)), CGRect(x: 0, y: 0, width: 200 * k, height: 200 * k), "size-\(id)-\(Int(k))") }
+            XCTAssertLessThan(far, 5, id)
+        }
+    }
+
+    private func keep(_ img: CIImage, _ r: CGRect, _ name: String) {
+        guard let g = GPU.cgImage(img, r) else { return XCTFail("\(name) could not be drawn") }
+        let a = XCTAttachment(image: UIImage(cgImage: g)); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+
+    /// One picture of every effect at its normal settings, to look through by eye.
+    func testDrawASheetOfEveryEffect() throws {
+        let m = MediaRef(name: "clip", file: "x", kind: .video, duration: 10, width: 900, height: 600), all = EffectLibrary.all
+        for page in 0..<((all.count + 59) / 60) {
+            let part = all.dropFirst(page * 60).prefix(60), size = CGSize(width: 10 * 150, height: 6 * 126), f = UIGraphicsImageRendererFormat(); f.scale = 1
+            let sheet = UIGraphicsImageRenderer(size: size, format: f).image { _ in
+                for (i, d) in part.enumerated() {
+                    var l = Layer(name: "c", content: .media(m.id)); l.effects = [d.instance(d.category == .reveal ? ["progress": 0.5] : [:])]
+                    var p = Project(name: "s", width: 1080, height: 800); p.media = [m]; p.edit(p.root) { $0.layers = [l]; $0.background = RGBA(r: 0.5, g: 0.5, b: 0.5) }
+                    let r = CGRect(x: 0, y: 0, width: 146, height: 108), at = CGPoint(x: i % 10 * 150, y: i / 10 * 126)
+                    if let g = GPU.cgImage(renderer.image(p, at: 0.73, options: .init(scale: 146.0 / 1080)), r) { UIImage(cgImage: g).draw(at: at) }
+                    (d.id as NSString).draw(at: CGPoint(x: at.x + 2, y: at.y + 109), withAttributes: [.font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.white])
+                }
+            }
+            let a = XCTAttachment(image: sheet); a.name = "effects-\(page)"; a.lifetime = .keepAlways; add(a)
         }
     }
 

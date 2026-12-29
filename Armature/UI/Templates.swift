@@ -80,6 +80,7 @@ enum Template: String, CaseIterable, Identifiable {
             name.transform.y = Animated(y - 24 * u); job.transform.y = Animated(y + 42 * u)
             out = [job, name, edge, back, slot(1, Self.clay, 0, 5)]
         }
+        for i in out.indices { out[i].color = i % 6 }
         p.edit(p.root) { $0.layers = out }
         return p
     }

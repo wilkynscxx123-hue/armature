@@ -45,6 +45,8 @@ final class TouchTests: XCTestCase {
         app.terminate(); start("-noopening"); XCTAssertTrue(thing("project-Sample scene").waitForExistence(timeout: 12)); sleep(1); snap("home-light")
         tap("project-Sample scene"); XCTAssertTrue(thing("workspace").waitForExistence(timeout: 12)); XCTAssertEqual(thing("workspace").value as? String, "Clips")
         tap("settings"); XCTAssertTrue(thing("theme-light").waitForExistence(timeout: 5)); XCTAssertTrue(thing("theme-light").isSelected)
+        tap("theme-dark"); sleep(1); snap("settings-dark"); tap("close-sheet"); sleep(1); snap("editor-dark"); tap("workspace"); sleep(1); snap("layouts-dark"); tap("close-sheet")
+        tap("close-project"); sleep(2); snap("home-dark"); tap("new-project"); sleep(1); snap("new-project-dark")
     }
 
     func testExportMakesAFile() {

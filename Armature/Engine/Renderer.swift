@@ -238,8 +238,8 @@ final class Renderer {
         guard e.enabled, let d = EffectLibrary.byID[e.effect], !img.extent.isEmpty, !img.extent.isInfinite else { return img }
         var rect = img.extent
         let values = Dictionary(uniqueKeysWithValues: d.params.map { p in (p.key, min(p.range.upperBound, max(p.range.lowerBound, e.values[p.key]?.at(time) ?? p.initial))) })
-        // These reach past the picture's edge.
-        if d.category == .glow || d.category == .matte || (d.id == "gaussian" && values["keep edges?"]! < 0.5) {
+        // These reach past the picture's edge. Crops and corners must not: they measure from it.
+        if d.category == .glow || ["dropShadow", "alphaOutline", "longShadow"].contains(d.id) || (d.id == "gaussian" && values["keep edges?"]! < 0.5) {
             let pad = min(320 * unit, max(rect.width, rect.height) * 0.6)
             rect = rect.insetBy(dx: -pad, dy: -pad)
         }
