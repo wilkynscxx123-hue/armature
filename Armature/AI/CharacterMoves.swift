@@ -97,11 +97,14 @@ enum CharacterMove: String, CaseIterable, Identifiable {
         var changed = false
         for t in tracks {
             guard let l = find(t.part), let i = c.index(l.id), let old = l[t.prop], l.duration > 0.05 else { continue }
-            let rest = old.at(l.inset), time = loop / max(0.1, speed)
+            let time = loop / max(0.1, speed)
+            // In a video the joint itself travels, and the movement goes on top of its path.
+            let path: Animated? = t.prop == .x && l.transform.anchorX.isAnimated ? l.transform.anchorX : t.prop == .y && l.transform.anchorY.isAnimated ? l.transform.anchorY : nil
+            let rest = old.at(l.inset)
             var keys: [Keyframe] = []
             func value(_ p: Double) -> Double {
                 let d = t.f(p) * strength
-                switch t.prop { case .scaleX, .scaleY: return rest * max(0.04, 1 + d); case .x, .y: return rest + d * unit * (t.part == .eyes ? 0.12 : 1); default: return rest + d }
+                switch t.prop { case .scaleX, .scaleY: return rest * max(0.04, 1 + d); case .x, .y: return (path == nil ? rest : 0) + d * unit * (t.part == .eyes ? 0.12 : 1); default: return rest + d }
             }
             if self == .blink {
                 for n in 0..<max(1, Int((l.duration / time).rounded(.up))) {
@@ -114,6 +117,10 @@ enum CharacterMove: String, CaseIterable, Identifiable {
                 let step = time / Double(t.steps), n = Int((l.duration / step).rounded(.up))
                 keys = (0...max(1, n)).map { k in Keyframe(time: l.inset + Double(k) * step, value: value((Double(k) / Double(t.steps)).truncatingRemainder(dividingBy: 1))) }
             }
+            if let path {
+                let extra = Animated(0, keys: keys), times = Set(keys.map(\.time) + path.keys.map(\.time)).sorted()
+                keys = times.map { Keyframe(time: $0, value: path.at($0) + extra.at($0), ease: .linear) }
+            }
             guard keys.count > 1 else { continue }
             c.layers[i][t.prop] = Animated(rest, keys: keys); changed = true
         }
@@ -122,7 +129,9 @@ enum CharacterMove: String, CaseIterable, Identifiable {
 
     /// Removes keyframes from every joint of the figure and keeps the pose shown at `t`.
     static func still(_ c: inout Composition, at t: Double, only: Set<UUID>? = nil) {
-        for i in c.layers.indices where c.layers[i].part != nil && (only == nil || only!.contains(c.layers[i].id)) { for p in Prop.transform { if let a = c.layers[i][p], a.isAnimated { c.layers[i][p] = Animated(a.at(c.layers[i].contentTime(t))) } } }
+        for i in c.layers.indices where c.layers[i].part != nil && (only == nil || only!.contains(c.layers[i].id)) {
+            let own = c.layers[i].transform
+            for p in Prop.transform where ![.anchorX, .anchorY].contains(p) { if p == .x, own.anchorX.isAnimated { c.layers[i].transform.x = own.anchorX } else if p == .y, own.anchorY.isAnimated { c.layers[i].transform.y = own.anchorY } else if let a = c.layers[i][p], a.isAnimated { c.layers[i][p] = Animated(a.at(c.layers[i].contentTime(t))) } } }
     }
 }
 

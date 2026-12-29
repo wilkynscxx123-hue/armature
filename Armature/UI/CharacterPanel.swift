@@ -206,6 +206,8 @@ struct SeparateSheet: View {
     @State private var problem: String?
     @State private var wanted = Set(BodyPart.allCases).subtracting([.other])
     @State private var rebuild = true
+    @State private var whole = true
+    @State private var seen: [Joint: CGPoint] = [:]
     @State private var working: Double?
     @State private var held: Joint?
 
@@ -221,7 +223,11 @@ struct SeparateSheet: View {
                             picture(r).frame(maxHeight: 420).frame(maxWidth: .infinity)
                             Text(r.note).font(Face.label).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
                             choose
-                            Toggle(isOn: $rebuild) { VStack(alignment: .leading, spacing: 2) { Text("Rebuild hidden areas").font(Face.label).foregroundStyle(Ink.text); Text("Fills what other parts covered with nearby colours, so moving a part leaves no hole. Rebuilt pixels are invented and can be shown in red.").font(Face.small).foregroundStyle(Ink.faint) } }.tint(Ink.markText)
+                            if isVideo {
+                                Choice(items: [(true, "Whole clip"), (false, "Only this frame")], value: whole) { whole = $0 }
+                                if whole { Text(CharacterVideo.limits + " Joints you move here are corrected in the same way on every frame.").font(Face.small).foregroundStyle(Ink.faint).fixedSize(horizontal: false, vertical: true) }
+                            }
+                            if !isVideo || !whole { Toggle(isOn: $rebuild) { VStack(alignment: .leading, spacing: 2) { Text("Rebuild hidden areas").font(Face.label).foregroundStyle(Ink.text); Text("Fills what other parts covered with nearby colours, so moving a part leaves no hole. Rebuilt pixels are invented and can be shown in red.").font(Face.small).foregroundStyle(Ink.faint) } }.tint(Ink.markText) }
                         }.padding(18)
                     }
                     .safeAreaInset(edge: .bottom) { Button("Separate \(wanted.count) parts", action: cut).buttonStyle(FilledStyle()).disabled(wanted.isEmpty).padding(12).frame(maxWidth: .infinity).background(Ink.panel).accessibilityIdentifier("cut-parts") }
@@ -235,11 +241,12 @@ struct SeparateSheet: View {
     }
 
     private var layer: Layer? { store.selected }
+    private var isVideo: Bool { layer?.mediaID.flatMap { store.project.mediaRef($0) }?.kind == .video }
     private func read() async {
         guard let l = layer, let ref = l.mediaID.flatMap({ store.project.mediaRef($0) }), ref.kind != .audio else { problem = "Select a picture or video first."; return }
         let frames = store.media, t = l.sourceTime(content: l.contentTime(min(max(store.time, l.start), l.end - store.frame)))
         let r: Result<CharacterReader.Reading, Error> = await Task.detached(priority: .userInitiated) { Result { guard let i = frames.image(ref, at: t, scale: 1, mode: .nearest), let cg = GPU.cgImage(i) else { throw CharacterReader.Failure.noFigure }; return try CharacterReader.read(cg) } }.value
-        switch r { case .success(let v): withAnimation(Motion.panel) { reading = v }; case .failure(let e): problem = e.localizedDescription }
+        switch r { case .success(let v): seen = v.figure.joints; withAnimation(Motion.panel) { reading = v }; case .failure(let e): problem = e.localizedDescription }
     }
 
     private func picture(_ r: CharacterReader.Reading) -> some View {
@@ -280,6 +287,7 @@ struct SeparateSheet: View {
 
     private func cut() {
         guard let l = layer, let r = reading, let ref = l.mediaID.flatMap({ store.project.mediaRef($0) }) else { return }
+        if ref.kind == .video && whole { let fix = CharacterVideo.Fix(seen: seen, wanted: r.figure.joints), w = wanted; dismiss(); Task { await store.separateVideo(l, ref, wanted: w, fix: fix) }; return }
         working = 0
         let folder = store.media.folder, wanted = wanted, rebuild = rebuild
         Task {
@@ -318,6 +326,13 @@ extension EditorStore {
             }
         }
         selection = Set((parts.first { $0.part?.part == .head } ?? parts.first).map { [$0.id] } ?? [])
+    }
+
+    func separateVideo(_ l: Layer, _ ref: MediaRef, wanted: Set<BodyPart>, fix: CharacterVideo.Fix) async {
+        let folder = media.folder, fps = min(30, project.fps), p = l.sourceTime(content: l.inset), q = l.sourceTime(content: l.inset + l.duration), a = max(0, min(p, q)), b = min(ref.duration, max(p, q))
+        guard let made = await run("Separating the figure on every frame", { progress, stop in try CharacterVideo.separate(ref, folder: folder, from: a, to: b, fps: fps, wanted: wanted, fix: fix, progress: progress, stop: stop) }) else { return }
+        placeFigure(CharacterVideo.layers(made, of: l), [], instead: l, size: CGSize(width: ref.width, height: ref.height))
+        if made.found < made.frames * 9 / 10 { fail("The figure was found on \(made.found) of \(made.frames) frames. On the others its parts are empty.") }
     }
 
     /// Changes to a part's picture. They run off the main thread and end as one undo step.

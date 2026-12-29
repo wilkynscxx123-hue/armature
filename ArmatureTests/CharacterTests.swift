@@ -103,4 +103,30 @@ final class CharacterTests: XCTestCase {
             XCTAssertEqual(quiet.layers, out.layers, "no strength changes nothing: \(preset.rawValue)")
         }
     }
+
+    func testVideoPartsStayOnTheirJointsUntilTheyAreTurned() throws {
+        let clip = Layer(name: "clip", content: .media(UUID()), start: 1, duration: 2)
+        // Source time equals content time; the shoulder walks to the right.
+        let made = CharacterVideo.Made(parts: [(.upperTorso, "t.mov"), (.leftUpperArm, "u.mov"), (.leftForearm, "f.mov")], joints: [
+            .spine: (0...60).map { (Double($0) / 30, CGPoint(x: Double($0), y: 0)) }, .leftShoulder: (0...60).map { (Double($0) / 30, CGPoint(x: 50 + Double($0), y: -80)) }, .leftElbow: (0...60).map { (Double($0) / 30, CGPoint(x: 90 + Double($0), y: -40)) },
+        ], start: 0, found: 60, frames: 60)
+        var c = Composition(name: "", width: 400, height: 640); c.layers = CharacterVideo.layers(made, of: clip)
+        let arm = try XCTUnwrap(c.layers.first { $0.part?.part == .leftForearm }), upper = try XCTUnwrap(c.layers.first { $0.part?.part == .leftUpperArm })
+        XCTAssertEqual(arm.parent, upper.id); XCTAssertEqual(arm.cutout, "f.mov"); XCTAssertTrue(arm.muted)
+        for t in [1.0, 1.7, 2.5] { let p = c.world(arm, at: t).apply(33, 12); XCTAssertEqual(p.x, 33, accuracy: 0.01); XCTAssertEqual(p.y, 12, accuracy: 0.01) }
+        c.layers[c.index(upper.id)!].transform.rotation = Animated(90)
+        // At one second into the clip the shoulder is at 80, -80, and the elbow must have turned around it.
+        let e = c.world(arm, at: 2).apply(120, -40); XCTAssertEqual(e.x, 80 - 40, accuracy: 0.5); XCTAssertEqual(e.y, -80 + 40, accuracy: 0.5)
+        XCTAssertTrue(CharacterMove.bounce.apply(to: &c, strength: 1, speed: 1) || c.layers.allSatisfy { $0.part?.part != .lowerTorso })
+    }
+
+    func testCorrectedJointFollowsTheTurningBody() {
+        let seen: [Joint: CGPoint] = [.neck: CGPoint(x: 0, y: 0), .root: CGPoint(x: 0, y: 100), .leftElbow: CGPoint(x: 50, y: 50)]
+        var wanted = seen; wanted[.leftElbow] = CGPoint(x: 60, y: 50)
+        // The body lies on its side and is twice as large: "10 to its left" is now 20 along the other axis.
+        let later: [Joint: CGPoint] = [.neck: CGPoint(x: 0, y: 0), .root: CGPoint(x: -200, y: 0), .leftElbow: CGPoint(x: -100, y: 100)]
+        let out = CharacterVideo.Fix(seen: seen, wanted: wanted).apply(to: later)[.leftElbow]!
+        XCTAssertEqual(out.x, -100, accuracy: 0.01); XCTAssertEqual(out.y, 120, accuracy: 0.01)
+        XCTAssertEqual(CharacterVideo.Fix(seen: seen, wanted: seen).apply(to: later), later)
+    }
 }
