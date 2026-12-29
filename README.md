@@ -1,5 +1,28 @@
 # Armature
 
-A native video editor and character animator for iPhone and iPad: Swift, SwiftUI, Metal, Core Image, AVFoundation. iOS 17 or later.
+A native video editor and character animator for iPhone and iPad, written from nothing in Swift, SwiftUI, Metal, Core Image and AVFoundation. iOS 17 or later. No web view, no server: every tool, including the AI ones, runs on the device.
 
-**In development.** This page lists only what has been built and tested; right now that is the project model and the effect library.
+## What is in it
+
+- **Editing**: layers and clips, nested compositions, split, trim, ripple delete, groups, parents and nulls, cameras with depth, markers, undo history.
+- **Animation**: keyframes on every property, curve editor with springs, speed ramps with optical flow, motion blur, masks, mattes, 23 blend modes, puppet pins, text animators.
+- **Effects**: 175 effects in 18 groups, each with live animated previews, search, favourites, recents, your own presets with collections, import and export. Effects can be stacked or wired as nodes.
+- **Characters**: separates a figure in a picture or video into up to 23 parts with joints, rebuilds what was hidden (pictures only) and can show the rebuilt pixels in red, brushes to correct parts, merge and split, poses, and 15 movement presets made of ordinary keyframes.
+- **Assistant**: turns sentences such as "fade in and shake it on the beat" into real edits you can see and undo.
+- **Smart tools**: background removal, tracking, captions from speech, beat detection, upscaling, picture correction, object removal, reframing.
+- **Sound**: volume and pan keyframes, five-band equaliser, noise reduction, voice lift, reverb, echo, pitch.
+- **Seven layouts** you can rearrange, rename and keep. Switching never changes the project.
+- **Export**: MP4 (H.264, HEVC), ProRes MOV with transparency, GIF, PNG frames, sound only.
+
+## Honest limits
+
+- The part model learned from photographs of people. Drawings and anime work, but often need their joints and edges corrected by hand.
+- In videos, areas hidden behind another part are not rebuilt.
+- The assistant understands editing vocabulary, not free conversation. On devices with Apple Intelligence it also asks Apple's on-device model to rephrase unusual wording.
+- Captions need a language whose speech recognition works offline on the device.
+
+## Build
+
+Open `Armature.xcodeproj` in Xcode 26, choose your team under Signing & Capabilities, and run. Every push is tested on iPhone and iPad simulators and packaged as an unsigned `.ipa` by GitHub Actions.
+
+`tools/` holds the scripts that turned the two neural networks into Core ML files. Their licences are in `Armature/Licences.txt`.
