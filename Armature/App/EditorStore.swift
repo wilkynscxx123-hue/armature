@@ -240,12 +240,7 @@ final class EditorStore: ObservableObject {
     func open(_ id: UUID) { guard project.comp(id) != nil, id != compID else { return }; pause(); path.append(compID); compID = id; selection = []; time = 0; Sounds.shared.play(.workspace) }
     func closeComp() { guard let up = path.popLast() else { return }; pause(); compID = up; selection = []; time = 0; Sounds.shared.play(.workspace) }
 
-    /// The picture the home screen shows for this project.
-    func savePoster() {
-        guard let library, !project.rootComp.layers.isEmpty else { return }
-        let c = project.rootComp, img = renderer.image(project, at: min(max(0, c.duration - frame), max(time, c.duration * 0.3)), options: .init(scale: 480 / max(c.width, c.height)))
-        if let g = GPU.cgImage(img) { try? UIImage(cgImage: g).jpegData(compressionQuality: 0.8)?.write(to: library.poster(project.id), options: .atomic) }
-    }
+    func savePoster() { library?.drawPoster(project, at: time, with: renderer) }
 
     /// All parts of the separated figure a layer belongs to.
     func figure(of id: UUID) -> Set<UUID> {

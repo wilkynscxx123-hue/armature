@@ -34,13 +34,13 @@ final class TouchTests: XCTestCase {
             tap("workspace"); let c = thing("layout-\(n)")
             for _ in 0..<5 where !(c.exists && c.isHittable) { app.swipeUp() }
             XCTAssertTrue(c.waitForExistence(timeout: 5), "no layout for \(n)"); c.tap(); if n == "Clips" { sleep(1); snap("layouts") }
-            app.swipeDown(); app.swipeDown(); tap("close-sheet"); sleep(1); snap("layout-\(n)")
+            tap("close-sheet"); sleep(1); snap("layout-\(n)")
             XCTAssertEqual(clips(), before, "\(n) changed the project")
         }
     }
 
     func testLayoutAndThemeAreRemembered() {
-        openSample(); tap("workspace"); tap("layout-Clips"); app.swipeDown(); tap("close-sheet")
+        openSample(); tap("workspace"); tap("layout-Clips"); tap("close-sheet")
         tap("settings"); tap("theme-light"); sleep(1); snap("settings-light"); tap("close-sheet"); sleep(1); snap("editor-light")
         app.terminate(); start("-noopening"); XCTAssertTrue(thing("project-Sample scene").waitForExistence(timeout: 12)); sleep(1); snap("home-light")
         tap("project-Sample scene"); XCTAssertTrue(thing("workspace").waitForExistence(timeout: 12)); XCTAssertEqual(thing("workspace").value as? String, "Clips")

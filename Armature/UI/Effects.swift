@@ -139,11 +139,10 @@ struct GooMenu: View {
     @State private var opened = Date.distantPast
     private let main: CGFloat = 30, small: CGFloat = 25
 
-    /// An arc above the button, or a fan to the left when it sits in a corner.
+    /// An arc above the button, wide enough that no label touches the next circle.
     private func place(_ i: Int) -> CGPoint {
         let n = Double(max(1, items.count - 1)), a = Angle.degrees(-172 + 164 * (items.count == 1 ? 0.5 : Double(i) / n)).radians
-        let r = 112.0 + (i % 2 == 0 ? 0 : 20)
-        return CGPoint(x: cos(a) * r, y: sin(a) * r)
+        return CGPoint(x: cos(a) * 150, y: sin(a) * 150)
     }
     /// Every drop has its own weight, so no two arrive the same way.
     private func spring(_ i: Int) -> Animation {
@@ -162,7 +161,8 @@ struct GooMenu: View {
                         Text(item.title).font(Face.small).foregroundStyle(Ink.text).fixedSize()
                             .padding(.horizontal, 7).padding(.vertical, 3).background(Ink.panel, in: Capsule())
                     }
-                    .offset(y: 13)
+                    // The yellow circle is drawn elsewhere, so without this only the icon's lines could be touched.
+                    .contentShape(Rectangle()).offset(y: 13)
                 }
                 .buttonStyle(PressStyle(sound: nil))
                 .scaleEffect(open ? 1 : 0.2).opacity(open ? 1 : 0)
@@ -192,7 +192,7 @@ private struct GooSurface: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     var body: some View {
         // Each drop is a real view so its own spring moves it; the mask then melts them into one surface.
-        Rectangle().fill(Ink.mark).frame(width: 340, height: 340)
+        Rectangle().fill(Ink.mark).frame(width: 370, height: 370)
             .mask {
                 Canvas { c, s in
                     c.addFilter(.alphaThreshold(min: 0.5, color: .black)); c.addFilter(.blur(radius: 9))
@@ -203,7 +203,7 @@ private struct GooSurface: View {
                         Circle().frame(width: small * 2 + 4, height: small * 2 + 4).scaleEffect(open ? 1 : 0.4)
                             .offset(x: open ? place(i).x : 0, y: open ? place(i).y : 0)
                             .animation(reduce ? Motion.calm : spring(i), value: open)
-                            .frame(width: 340, height: 340).tag(i)
+                            .frame(width: 370, height: 370).tag(i)
                     }
                 }
             }

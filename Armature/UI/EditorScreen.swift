@@ -53,7 +53,7 @@ struct EditorScreen: View {
                 DockView(dock: isWide ? settings.current.wide : settings.current.narrow, path: [], change: { change($0, isWide) })
                     .padding(.horizontal, isWide ? 5 : 0).padding(.bottom, isWide ? 5 : 0)
             }
-            .overlay(alignment: isWide ? .bottomLeading : .bottomTrailing) {
+            .overlay(alignment: isWide ? .bottomLeading : .bottom) {
                 if !ui.arranging {
                     GooMenu(items: addItems, open: $ui.adding).padding(isWide ? 22 : 14).offset(x: isWide ? g.size.width * 0.34 : 0)
                 }

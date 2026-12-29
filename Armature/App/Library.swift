@@ -61,6 +61,14 @@ final class Library: ObservableObject {
         for name in (try? FileManager.default.contentsOfDirectory(atPath: media(id).path)) ?? [] where !saved.contains(where: { $0.contains(name) }) { try? FileManager.default.removeItem(at: media(id).appendingPathComponent(name)) }
     }
 
+    /// The picture the home screen shows for a project.
+    func drawPoster(_ p: Project, at time: Double = 0, with renderer: Renderer? = nil) {
+        let c = p.rootComp, r = renderer ?? Renderer(frames: MediaStore(folder: media(p.id)))
+        guard !c.layers.isEmpty else { return }
+        let img = r.image(p, at: min(max(0, c.duration - 1 / p.fps), max(time, c.duration * 0.3)), options: .init(scale: 480 / max(c.width, c.height)))
+        if let g = GPU.cgImage(img) { try? UIImage(cgImage: g).jpegData(compressionQuality: 0.8)?.write(to: poster(p.id), options: .atomic) }
+    }
+
     func create(_ p: Project) throws { try save(p); reload() }
 
     func rename(_ id: UUID, _ name: String) { change(id) { $0.name = name } }

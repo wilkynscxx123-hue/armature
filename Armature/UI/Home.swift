@@ -36,7 +36,7 @@ struct Root: View {
         ZStack {
             if let p = open {
                 EditorScreen(project: p, library: library) { library.waitForSaves(); library.reload(); Sounds.shared.play(.menuClose); animate(Motion.stage) { open = nil } }
-                    .id(p.id).transition(.asymmetric(insertion: .modifier(active: Gate(open: 0), identity: Gate(open: 1)), removal: .modifier(active: Gate(open: 0), identity: Gate(open: 1)))).zIndex(2)
+                    .id(p.id).transition(.asymmetric(insertion: .modifier(active: Gate(open: 0), identity: Gate(open: 1)), removal: .scale(scale: 0.95).combined(with: .opacity))).zIndex(2)
             } else if started {
                 Home(library: library, pointer: pointer, space: space, open: show).transition(.opacity)
             } else { Opening(space: space, done: { animate(Motion.stage) { started = true } }, pointer: pointer).transition(.opacity) }
@@ -57,7 +57,13 @@ private struct Gate: ViewModifier, Animatable {
     var open: Double
     var animatableData: Double { get { open } set { open = newValue } }
     func body(content: Content) -> some View {
-        content.scaleEffect(0.94 + 0.06 * open).mask { GeometryReader { g in Rectangle().frame(height: max(0, g.size.height * 1.3 * open)).frame(maxHeight: .infinity) }.ignoresSafeArea() }
+        // Drawn over the editor. A mask around it left text undrawn after the first opening.
+        content.scaleEffect(0.94 + 0.06 * open).overlay {
+            GeometryReader { g in
+                let h = max(0, g.size.height * (1 - open) / 2)
+                VStack(spacing: 0) { Ink.desk.frame(height: h); Spacer(minLength: 0); Ink.desk.frame(height: h) }
+            }.ignoresSafeArea().allowsHitTesting(false)
+        }
     }
 }
 
@@ -130,7 +136,7 @@ struct Home: View {
     private func card(_ e: Library.Entry, _ i: Int) -> some View {
         Button { open(e.id) } label: {
             VStack(alignment: .leading, spacing: 7) {
-                Poster(url: library.poster(e.id), stamp: e.modified).aspectRatio(max(0.7, min(1.6, e.size.width / e.size.height)), contentMode: .fit).clipShape(Notched(cut: 12)).overlay(Notched(cut: 12).strokeBorder(Ink.line))
+                Poster(library: library, id: e.id, stamp: e.modified).aspectRatio(max(0.7, min(1.6, e.size.width / e.size.height)), contentMode: .fit).clipShape(Notched(cut: 12)).overlay(Notched(cut: 12).strokeBorder(Ink.line))
                 Text(e.name).font(Face.heading).foregroundStyle(Ink.text).lineLimit(1)
                 HStack { Text(clock(e.duration, fps: 30).prefix(5)).font(Face.clock(13)); Text(e.modified.formatted(.relative(presentation: .named))).font(Face.small) }.foregroundStyle(Ink.soft)
             }
@@ -142,9 +148,17 @@ struct Home: View {
 }
 
 private struct Poster: View {
-    var url: URL, stamp: Date
+    var library: Library, id: UUID, stamp: Date
     @State private var image: UIImage?
-    var body: some View { ZStack { Rectangle().fill(Ink.well); if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) } else { Logo().foregroundStyle(Ink.line).frame(width: 44) } }.task(id: stamp) { let u = url; image = await Task.detached { UIImage(contentsOfFile: u.path) }.value } }
+    var body: some View { ZStack { Rectangle().fill(Ink.well); if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) } else { Logo().foregroundStyle(Ink.line).frame(width: 44) } }.task(id: stamp) {
+        let l = library, id = self.id
+        image = await Task.detached {
+            let path = l.poster(id).path
+            // Projects from templates and files have no cover yet.
+            if !FileManager.default.fileExists(atPath: path), let p = try? l.load(id) { l.drawPoster(p) }
+            return UIImage(contentsOfFile: path)
+        }.value
+    } }
 }
 
 private struct NewProjectSheet: View {
@@ -166,10 +180,10 @@ private struct NewProjectSheet: View {
                         let p = r.split(separator: ":").compactMap { Double($0) }, k = 62 / max(p[0], p[1])
                         Button { animate(Motion.quick) { shape = r } } label: { VStack(spacing: 6) { Notched(cut: 5).fill(shape == r ? Ink.mark : Ink.raised).overlay(Notched(cut: 5).strokeBorder(Ink.line)).frame(width: p[0] * k, height: p[1] * k).frame(height: 64, alignment: .bottom); Text(r).font(Face.heading).foregroundStyle(Ink.text); Text(use).font(Face.small).foregroundStyle(Ink.faint) }.frame(minWidth: 76) }.buttonStyle(PressStyle()).accessibilityLabel("\(r), \(use)").accessibilityAddTraits(shape == r ? .isSelected : []).accessibilityIdentifier("shape-\(r)")
                     } } }
-                    Choice(items: [(720.0, "720p"), (1080, "1080p"), (1440, "1440p"), (2160, "4K")], value: short) { short = $0 }
-                    Choice(items: [24.0, 25, 30, 50, 60].map { ($0, "\(Int($0)) fps") }, value: fps) { fps = $0 }
                     TemplateRow(width: size.width, height: size.height, picked: $template)
                     if template != nil { Text("Swap the coloured layers for your own: select one, open Media and choose “Put in”.").font(Face.small).foregroundStyle(Ink.soft) }
+                    Choice(items: [(720.0, "720p"), (1080, "1080p"), (1440, "1440p"), (2160, "4K")], value: short) { short = $0 }
+                    Choice(items: [24.0, 25, 30, 50, 60].map { ($0, "\(Int($0)) fps") }, value: fps) { fps = $0 }
                 }.padding(18)
             }
             .safeAreaInset(edge: .bottom) {

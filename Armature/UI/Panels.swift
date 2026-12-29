@@ -469,7 +469,12 @@ struct EffectTile: View {
             }
         }
         .buttonStyle(PressStyle(sound: nil)).draggable(def.id).accessibilityLabel(def.title).accessibilityIdentifier("effect-\(def.id)")
-        .task(id: def.id) { let f = await EffectPreviews.shared.frames(def); withAnimation(.easeOut(duration: 0.25)) { frames = f } }
+        .task(id: def.id) {
+            // One frame of every tile comes before the movement of any.
+            if let s = await EffectPreviews.shared.still(def) { withAnimation(.easeOut(duration: 0.25)) { frames = [s] } }
+            let f = await EffectPreviews.shared.frames(def)
+            if !f.isEmpty, !Task.isCancelled { frames = f }
+        }
     }
 }
 
@@ -479,16 +484,18 @@ actor EffectPreviews {
     private let source: CIImage = EffectPreviews.scene(0)
     func frames(_ d: EffectDef) -> [CGImage] {
         if let f = made[d.id] { return f }
-        let r = CGRect(x: 0, y: 0, width: 162, height: 120), count = d.moves || d.usesTime || d.category == .reveal ? 18 : 1
-        let out = (0..<count).compactMap { i -> CGImage? in
-            if Task.isCancelled { return nil }
-            var v = Dictionary(uniqueKeysWithValues: d.params.map { ($0.key, $0.initial) })
-            if d.category == .reveal { v["progress"] = min(1, Double(i) / 13) }
-            let t = Double(i) / 12, img = d.usesTime ? Self.scene(t) : source
-            return GPU.cgImage(d.apply(EffectInput(image: img, rect: r, time: t + 0.4, unit: 0.22, values: v, sample: { Self.scene(t + $0) })).composited(over: CIImage(color: .black).cropped(to: r)).cropped(to: r), r)
-        }
+        let count = d.moves || d.usesTime || d.category == .reveal ? 18 : 1
+        let out = (0..<count).compactMap { Task.isCancelled ? nil : draw(d, $0) }
         if out.count == count { made[d.id] = out }
         return out
+    }
+    func still(_ d: EffectDef) -> CGImage? { made[d.id]?.first ?? (Task.isCancelled ? nil : draw(d, 6)) }
+    private func draw(_ d: EffectDef, _ i: Int) -> CGImage? {
+        let r = CGRect(x: 0, y: 0, width: 162, height: 120)
+        var v = Dictionary(uniqueKeysWithValues: d.params.map { ($0.key, $0.initial) })
+        if d.category == .reveal { v["progress"] = min(1, Double(i) / 13) }
+        let t = Double(i) / 12, img = d.usesTime ? Self.scene(t) : source
+        return GPU.cgImage(d.apply(EffectInput(image: img, rect: r, time: t + 0.4, unit: 0.22, values: v, sample: { Self.scene(t + $0) })).composited(over: CIImage(color: .black).cropped(to: r)).cropped(to: r), r)
     }
     /// A small landscape with a figure: skin tones, a bright sun, dark and fine parts, so every kind of effect has something to work on.
     static func scene(_ t: Double) -> CIImage {
