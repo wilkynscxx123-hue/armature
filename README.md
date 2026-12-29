@@ -19,6 +19,7 @@ A native video editor and character animator for iPhone and iPad, written from n
 - The part model learned from photographs of people. Drawings and anime work, but often need their joints and edges corrected by hand.
 - In videos, areas hidden behind another part are not rebuilt.
 - The assistant understands editing vocabulary, not free conversation. On devices with Apple Intelligence it also asks Apple's on-device model to rephrase unusual wording.
+- iOS does not let apps use the GPU in the background, so exporting needs Armature to stay open.
 - Captions need a language whose speech recognition works offline on the device.
 
 ## Build

@@ -141,7 +141,7 @@ enum AITools {
         let folder = store.media.folder, frames = store.media
         guard let made = await store.run("Making the picture larger", { progress, stop -> MediaRef in
             guard let img = frames.image(ref, at: 0, scale: 1, mode: .nearest), let cg = GPU.cgImage(img) else { throw Problem("The picture could not be read.") }
-            let big = try Upscaler.run(cg, progress: progress, stop: stop)
+            let big = try Enlarger.run(cg, progress: progress, stop: stop)
             return MediaRef(name: ref.name + " large", file: try Library.writePNG(big, to: folder), kind: .image, width: Double(big.width), height: Double(big.height))
         }) else { return false }
         let k = made.width / ref.width
@@ -354,7 +354,8 @@ extension CGImage {
 }
 
 /// Real-ESRGAN in tiles that overlap, so no seams show.
-enum Upscaler {
+// Not called Upscaler: Xcode makes a class of that name from the model file.
+enum Enlarger {
     static let side = 256, pad = 16
     private static let model: MLModel? = CharacterReader.load("Upscaler")
 
