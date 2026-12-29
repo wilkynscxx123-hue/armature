@@ -28,6 +28,9 @@ def unquantise(model):
                 scale, zero = scale.reshape(shape), zero.reshape(shape)
             v = ((q.astype(np.int64) - zero.astype(np.int64)) * scale.astype(np.float64)).astype(np.float32)
             new.append(numpy_helper.from_array(v.reshape(q.shape), n.output[0]))
+        elif n.op_type == "QuantizeLinear" and len(n.input) > 2 and np.all(init[n.input[2]] == np.iinfo(init[n.input[2]].dtype).min):
+            # Rounding to numbers that start at zero also cut off everything below it: that was the network's ReLU.
+            keep.append(helper.make_node("Relu", [n.input[0]], [n.output[0]]))
         elif n.op_type in ("QuantizeLinear", "DequantizeLinear"):
             rename[n.output[0]] = n.input[0]
         else:
@@ -85,6 +88,7 @@ class Replay(torch.nn.Module):
             elif op == "Concat": y = torch.cat(i, a["axis"])
             elif op == "Transpose": y = i[0].permute(*a["perm"])
             elif op == "Identity": y = i[0]
+            elif op == "Relu": y = F.relu(i[0])
             elif op == "Where": y = torch.where(i[0].bool(), i[1], i[2])
             elif op == "ReduceMean":
                 axes = a.get("axes") or self.numbers[n.input[1]].tolist(); y = i[0].mean(axes, keepdim=bool(a.get("keepdims", 1)))
