@@ -161,6 +161,15 @@ struct WorkspaceSheet: View {
                     ValueRow(title: "Track height", value: settings.current.trackHeight, range: 22...90, initial: 34, digits: 0) { v in edit { $0.trackHeight = v } } done: {}
                     Button(editingTools ? "Done with buttons" : "Choose and order tool buttons") { animate(Motion.panel) { editingTools.toggle() } }.buttonStyle(ChipStyle())
                     if editingTools { tools }
+                    Section(title: "Keyboard letters", startOpen: false) {
+                        Text("Pressed together with Command on a hardware keyboard.").font(Face.small).foregroundStyle(Ink.faint)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 6)], spacing: 6) { ForEach(Shortcut.allCases) { s in
+                            HStack { Text(s.title).font(Face.label).foregroundStyle(Ink.text); Spacer()
+                                TextField("", text: Binding(get: { settings.key(s).uppercased() }, set: { settings.setKey($0, for: s) })).font(Face.number).multilineTextAlignment(.center).textInputAutocapitalization(.characters).autocorrectionDisabled().foregroundStyle(Ink.text).frame(width: 40, height: 34).background(Ink.well, in: Notched(cut: 4)).accessibilityLabel("Letter for \(s.title)")
+                            }.padding(.leading, 10).frame(minHeight: 44)
+                        } }
+                        Button("Standard letters") { settings.keys = [:] }.buttonStyle(ChipStyle())
+                    }
                     if !Workspace.isPreset(settings.current.id) {
                         HStack {
                             Button("Rename") { naming = settings.current; name = settings.current.name }.buttonStyle(ChipStyle())

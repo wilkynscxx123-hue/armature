@@ -262,6 +262,8 @@ final class EditorStore: ObservableObject {
             a.set(v, at: l.contentTime(time)); l[p] = a
         }
     }
+    /// Sets a marker at the playhead, or takes the one there away.
+    func toggleMarker() { edit("Marker", sound: .keyframe) { c in if let i = c.markers.firstIndex(where: { abs($0.time - time) < frame / 2 }) { c.markers.remove(at: i) } else { c.markers.append(Marker(time: time, color: c.markers.count)) } } }
     func toggleKey(_ p: Prop, on id: UUID) {
         guard let l = comp.layer(id), let a = l[p] else { return }
         let c = l.contentTime(time)

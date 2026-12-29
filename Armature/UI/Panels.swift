@@ -54,7 +54,7 @@ struct ToolsPanel: View {
         case .motionBlur: need { l in store.editLayer(l.id, l.motionBlur ? "Motion blur off" : "Motion blur on") { $0.motionBlur.toggle() } }
         case .nodes: need { l in if l.graph == nil { store.editLayer(l.id, "Open as nodes") { $0.graph = NodeGraph(stack: $0.effects); $0.effects = [] } }; open(.nodes) }
         case .character: open(.character)
-        case .marker: store.edit("Marker", sound: .keyframe) { c in if let i = c.markers.firstIndex(where: { abs($0.time - store.time) < store.frame / 2 }) { c.markers.remove(at: i) } else { c.markers.append(Marker(time: store.time, color: c.markers.count)) } }
+        case .marker: store.toggleMarker()
         case .beats: need { l in Task { await AITools.findBeats(l, store) } }
         }
     }

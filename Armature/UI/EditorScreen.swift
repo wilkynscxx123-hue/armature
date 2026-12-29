@@ -162,18 +162,28 @@ struct EditorScreen: View {
         }
     }
 
+    private func run(_ s: Shortcut) {
+        switch s {
+        case .undo: store.undo()
+        case .split: store.split()
+        case .duplicate: store.duplicateSelection()
+        case .group: store.group()
+        case .keyframe: if let l = store.selected { store.toggleKey(store.focus ?? .x, on: l.id) }
+        case .cutout: if let l = store.selected { Task { await AITools.cutOut(l, store) } }
+        case .marker: store.toggleMarker()
+        case .layout: ui.sheet = .workspaces
+        case .export: ui.sheet = .export
+        }
+    }
+
     private var shortcuts: some View {
         Group {
             Button("") { store.togglePlay() }.keyboardShortcut(.space, modifiers: [])
-            Button("") { store.undo() }.keyboardShortcut("z")
-            Button("") { store.redo() }.keyboardShortcut("z", modifiers: [.command, .shift])
-            Button("") { store.split() }.keyboardShortcut("b")
-            Button("") { store.duplicateSelection() }.keyboardShortcut("d")
+            Button("") { store.redo() }.keyboardShortcut(KeyEquivalent(Character(settings.key(.undo))), modifiers: [.command, .shift])
             Button("") { store.deleteSelection() }.keyboardShortcut(.delete, modifiers: [])
             Button("") { store.seek(store.time - store.frame) }.keyboardShortcut(.leftArrow, modifiers: [])
             Button("") { store.seek(store.time + store.frame) }.keyboardShortcut(.rightArrow, modifiers: [])
-            Button("") { store.group() }.keyboardShortcut("g")
-            Button("") { ui.sheet = .export }.keyboardShortcut("e")
+            ForEach(Shortcut.allCases) { s in Button("") { run(s) }.keyboardShortcut(KeyEquivalent(Character(settings.key(s)))) }
         }.opacity(0).accessibilityHidden(true)
     }
 }

@@ -155,6 +155,14 @@ struct Workspace: Codable, Hashable, Identifiable {
     func copy(named: String) -> Workspace { var w = self; w.id = UUID(); w.name = named; w.note = "Your own layout"; return w }
 }
 
+/// Commands with a letter on a hardware keyboard. All are pressed together with Command.
+enum Shortcut: String, CaseIterable, Identifiable {
+    case undo, split, duplicate, group, keyframe, cutout, marker, layout, export
+    var id: String { rawValue }
+    var title: String { self == .cutout ? "Remove background" : self == .marker ? "Add marker" : self == .keyframe ? "Keyframe position" : self == .layout ? "Editor layout" : rawValue.capitalizedFirst }
+    var standard: String { switch self { case .undo: return "z"; case .split: return "b"; case .duplicate: return "d"; case .group: return "g"; case .keyframe: return "k"; case .cutout: return "r"; case .marker: return "m"; case .layout: return "l"; case .export: return "e" } }
+}
+
 enum Tool: String, Codable, CaseIterable, Identifiable {
     case split, duplicate, delete, rippleDelete, keyframe, curves, effects, presets, mask, parent, blend, speed, reverse, freeze, volume, transition
     case text, shape, captions, cutout, crop, group, nest, null, adjustment, camera, motionBlur, nodes, character, marker, beats
