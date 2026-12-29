@@ -67,7 +67,7 @@ final class ModelTests: XCTestCase {
             var l = clip(); l.inset = 0.3; l.duration = 3; l.sourceStart = 1; l.speed = speed
             var c = comp(l); c.reverse(l.id)
             for x in stride(from: 0.0, through: 3.0, by: 0.25) {
-                XCTAssertEqual(c.layers[0].sourceTime(content: 0.3 + x), l.sourceTime(content: 3.3 - x), accuracy: 2e-3)
+                XCTAssertEqual(c.layers[0].sourceTime(content: 0.3 + x), l.sourceTime(content: 3.3 - x), accuracy: 1e-6)
             }
         }
     }

@@ -19,7 +19,22 @@ struct Ease: Codable, Hashable {
     func value(_ x: Double) -> Double {
         if x <= 0 { return 0 }
         if x >= 1 { return 1 }
-        if self == .linear { return x }
+        return self == .linear ? x : Ease.bezier(solve(x), y1, y2)
+    }
+
+    /// The exact area under the curve from 0 to x. Along the curve it is a polynomial of degree five, which three Gauss points integrate without error.
+    func area(_ x: Double) -> Double {
+        if x <= 0 { return 0 }
+        if self == .linear { return x * x / 2 }
+        let u = x >= 1 ? 1 : solve(x), a = min(1, max(0, x1)), b = min(1, max(0, x2)), r = (0.6).squareRoot()
+        return [(-r, 5.0 / 9), (0, 8.0 / 9), (r, 5.0 / 9)].reduce(0) { sum, g in
+            let p = u / 2 * (1 + g.0), v = 1 - p, slope = 3 * v * v * a + 6 * v * p * (b - a) + 3 * p * p * (1 - b)
+            return sum + u / 2 * g.1 * Ease.bezier(p, y1, y2) * slope
+        }
+    }
+
+    /// Where along the curve x lies.
+    private func solve(_ x: Double) -> Double {
         // x(u) only rises while the handles stay in 0...1, so bisection always converges.
         let a = min(1, max(0, x1)), b = min(1, max(0, x2))
         var lo = 0.0, hi = 1.0, u = x
@@ -29,7 +44,7 @@ struct Ease: Codable, Hashable {
             if e > 0 { hi = u } else { lo = u }
             u = (lo + hi) / 2
         }
-        return Ease.bezier(u, y1, y2)
+        return u
     }
 
     private static func bezier(_ u: Double, _ a: Double, _ b: Double) -> Double {
@@ -125,10 +140,8 @@ struct Animated: Codable, Hashable {
             let lo = max(0, keys[i].time), hi = min(t, keys[i + 1].time)
             if hi <= lo { continue }
             if keys[i].hold { sum += keys[i].value * (hi - lo); continue }
-            let n = 32, h = (hi - lo) / Double(n)
-            var s = at(lo) + at(hi - 1e-9)
-            for k in 1..<n { s += at(lo + Double(k) * h) * (k % 2 == 1 ? 4 : 2) }
-            sum += s * h / 3
+            let from = keys[i].value, length = keys[i + 1].time - keys[i].time, e = keys[i].ease
+            sum += from * (hi - lo) + (keys[i + 1].value - from) * length * (e.area((hi - keys[i].time) / length) - e.area((lo - keys[i].time) / length))
         }
         if t > last.time { sum += last.value * (t - max(0, last.time)) }
         return sum

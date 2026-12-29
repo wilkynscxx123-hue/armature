@@ -92,15 +92,18 @@ final class CharacterTests: XCTestCase {
 
     func testEveryPresetMovesTheFigureAndStaysEditable() throws {
         let out = try CharacterReader.separate(Doll.reading(), wanted: all, rebuild: true, folder: folder, name: "doll") { _ in }
+        // The doll has no face, so its head doubles as eyes and mouth.
+        let head = try XCTUnwrap(out.layers.first { $0.part?.part == .head })
+        let layers = out.layers + [BodyPart.eyes, .mouth].map { p in var l = head; l.id = UUID(); l.part?.part = p; return l }
         for preset in CharacterMove.allCases {
-            var c = Composition(name: "", width: 400, height: 640); c.layers = out.layers
+            var c = Composition(name: "", width: 400, height: 640); c.layers = layers
             let changed = preset.apply(to: &c, strength: 1, speed: 1)
-            XCTAssertTrue(changed || preset == .eyes, preset.rawValue)
+            XCTAssertTrue(changed, preset.rawValue)
             let keys = c.layers.flatMap { l in l.animatedProps.flatMap { l[$0]?.keys ?? [] } }
-            if changed { XCTAssertGreaterThan(keys.count, 2, preset.rawValue) }
-            var quiet = Composition(name: "", width: 400, height: 640); quiet.layers = out.layers
+            XCTAssertGreaterThan(keys.count, 2, preset.rawValue)
+            var quiet = Composition(name: "", width: 400, height: 640); quiet.layers = layers
             XCTAssertFalse(preset.apply(to: &quiet, strength: 0, speed: 1), preset.rawValue)
-            XCTAssertEqual(quiet.layers, out.layers, "no strength changes nothing: \(preset.rawValue)")
+            XCTAssertEqual(quiet.layers, layers, "no strength changes nothing: \(preset.rawValue)")
         }
     }
 

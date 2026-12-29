@@ -49,8 +49,12 @@ private struct Lamp: ViewModifier {
     @State private var shown = CGPoint(x: -999, y: -999)
     @State private var on = 0.0
     func body(content: Content) -> some View {
+        // Laid over the content, because SwiftUI shaders blank out scroll views and text fields.
         content
-            .modifier(LampShader(at: shown, radius: radius, strength: on * strength))
+            .overlay {
+                RadialGradient(colors: [.white.opacity(0.13 * strength), .white.opacity(0.05 * strength), .clear], center: .center, startRadius: 0, endRadius: radius * 1.3)
+                    .frame(width: radius * 2.6, height: radius * 2.6).position(shown).opacity(on).blendMode(.plusLighter).allowsHitTesting(false).accessibilityHidden(true)
+            }
             .onChange(of: pointer.at) { old, new in
                 guard !reduce else { return }
                 if let new {
@@ -62,16 +66,7 @@ private struct Lamp: ViewModifier {
             }
     }
 }
-private struct LampShader: ViewModifier, Animatable {
-    var at: CGPoint, radius: CGFloat, strength: Double
-    var animatableData: AnimatablePair<CGPoint.AnimatableData, Double> {
-        get { .init(at.animatableData, strength) }
-        set { at.animatableData = newValue.first; strength = newValue.second }
-    }
-    func body(content: Content) -> some View {
-        content.colorEffect(ShaderLibrary.lamp(.float2(at), .float(radius), .float(strength)), isEnabled: strength > 0.001)
-    }
-}
+
 
 private struct Shake: ViewModifier {
     var trigger: Int
@@ -362,10 +357,8 @@ struct Opening: View {
         ZStack {
             GravityWell(pointer: pointer)
             VStack(spacing: 22) {
-                ZStack {
-                    Logo(swing: swing, bar: bar, joints: joints).foregroundStyle(Ink.text)
-                    Sparks(start: spark)
-                }
+                // An overlay, so the sparks' larger frame does not stretch the logo.
+                Logo(swing: swing, bar: bar, joints: joints).foregroundStyle(Ink.text).overlay { Sparks(start: spark) }
                 .frame(width: 128, height: 128).matchedGeometryEffect(id: "logo", in: space)
                 HStack(spacing: 0) {
                     ForEach(Array("Armature".enumerated()), id: \.offset) { i, ch in

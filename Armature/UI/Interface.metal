@@ -48,7 +48,7 @@ static float cloud(float2 v) { float s = 0, a = 0.5; for (int i = 0; i < 4; i++)
     float stars = step(0.9965, hash(sg)) * (0.35 + 0.65 * hash(sg + 3)) * (0.75 + 0.25 * sin(time * 1.3 + hash(sg) * 60)) * smoothstep(hole, hole * 2.2, r);
 
     float shade = smoothstep(hole * 0.96, hole * 1.03, r);
-    float amount = (disc + grains) * mix(0.35, 1.0, shade) + rim;
+    float amount = (disc + grains) * shade + rim;
     if (light > 0.5) {
         // On the light table the same thing is drawn in graphite.
         float3 paper = float3(0.79, 0.805, 0.812);
@@ -62,22 +62,10 @@ static float cloud(float2 v) { float s = 0, a = 0.5; for (int i = 0; i < 4; i++)
     return half4(half3(o), 1);
 }
 
-/// Light that follows the pointer. It only brightens what is already there, so text never loses contrast.
-[[ stitchable ]] half4 lamp(float2 pos, half4 color, float2 at, float radius, float strength) {
-    float k = exp(-pow(distance(pos, at) / max(radius, 1.0), 2.0) * 2.2) * strength;
-    return half4(color.rgb + half3(k) * (color.a - color.rgb) * 0.16h + color.rgb * half(k * 0.22), color.a);
-}
-
 /// A band of light crossing letters. It bends with the letters' own edges, because it only shows where there is ink.
 [[ stitchable ]] half4 glint(float2 pos, half4 color, float2 size, float phase, float strength) {
     float x = (pos.x + pos.y * 0.6 + sin(pos.y * 0.09 + phase * 5) * 5) / (size.x + size.y * 0.6);
     float b = exp(-pow((x - (phase * 1.7 - 0.35)) / 0.085, 2.0)), halo = exp(-pow((x - (phase * 1.7 - 0.35)) / 0.24, 2.0));
     half k = half((b * 0.95 + halo * 0.3) * strength);
     return half4(mix(color.rgb, half3(1.0h, 0.97h, 0.86h) * color.a, k), color.a);
-}
-
-/// Bends a panel like a sheet being pulled in from one side.
-[[ stitchable ]] float2 sheet(float2 pos, float2 size, float amount) {
-    float y = pos.y / max(size.y, 1.0);
-    return float2(pos.x, pos.y + sin(pos.x / max(size.x, 1.0) * 3.14159) * amount * 34 * (1 - y));
 }

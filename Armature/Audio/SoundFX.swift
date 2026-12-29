@@ -109,7 +109,7 @@ enum SoundFX {
             forward(k * blocks / looks, &re, &im)
             for i in 0..<half { let j = (n - i) % n; seen[i].append(sqrt(re[i] * re[i] + im[i] * im[i] + re[j] * re[j] + im[j] * im[j])) }
         }
-        let floor = seen.map { $0.sorted()[looks / 6] * 1.9 }
+        let floor = seen.map { $0.sorted()[looks / 6] * 2.3 }
         var ol = [Float](repeating: 0, count: l.count), or = ol, gain = [Float](repeating: 1, count: half), ore = re, oim = im
         let least = Float(1 - amount * 0.97), scale = Float(1) / Float(n) / 1.5
         for k in 0..<blocks {

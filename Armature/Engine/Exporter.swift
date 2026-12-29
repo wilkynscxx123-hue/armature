@@ -11,7 +11,7 @@ struct ExportSettings: Codable, Hashable {
             switch self {
             case .mp4: return "MP4 (H.264)"
             case .hevc: return "MP4 (HEVC)"
-            case .mov: return "MOV (ProRes)"
+            case .mov: return AVVideoCodecType.proRes422.works ? "MOV (ProRes)" : "MOV (HEVC)"
             case .gif: return "GIF"
             case .png: return "PNG frames"
             case .m4a: return "M4A sound"
@@ -27,7 +27,7 @@ struct ExportSettings: Codable, Hashable {
     var fps = 30.0
     /// 0...1
     var quality = 0.7
-    /// PNG and ProRes keep an empty background see-through.
+    /// PNG and MOV keep an empty background see-through.
     var transparent = false
 }
 
@@ -88,13 +88,12 @@ final class Exporter {
         var video: AVAssetWriterInput?, pixels: AVAssetWriterInputPixelBufferAdaptor?, audio: AVAssetWriterInput?
         if s.format.hasPicture {
             var settings: [String: Any] = [AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height)]
-            let colour: [String: Any] = [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]
-            settings[AVVideoColorPropertiesKey] = colour
-            if s.format == .mov {
-                settings[AVVideoCodecKey] = s.transparent ? AVVideoCodecType.proRes4444 : .proRes422
-            } else {
-                let hevc = s.format == .hevc, perPixel = (hevc ? 0.05 : 0.08) + s.quality * (hevc ? 0.12 : 0.2)
-                settings[AVVideoCodecKey] = hevc ? AVVideoCodecType.hevc : .h264
+            settings[AVVideoColorPropertiesKey] = GPU.videoLabel
+            // Some devices have no ProRes encoder. HEVC keeps transparency too.
+            let codec: AVVideoCodecType = s.format == .hevc ? .hevc : s.format == .mp4 ? .h264 : s.transparent ? (.proRes4444.works ? .proRes4444 : .hevcWithAlpha) : (.proRes422.works ? .proRes422 : .hevc)
+            settings[AVVideoCodecKey] = codec
+            if ![.proRes4444, .proRes422].contains(codec) {
+                let h264 = codec == .h264, perPixel = s.format == .mov ? 0.35 : (h264 ? 0.08 : 0.05) + s.quality * (h264 ? 0.2 : 0.12)
                 settings[AVVideoCompressionPropertiesKey] = [
                     AVVideoAverageBitRateKey: Int(size.width * size.height * s.fps * perPixel),
                     AVVideoExpectedSourceFrameRateKey: Int(s.fps.rounded()), AVVideoMaxKeyFrameIntervalDurationKey: 2,
@@ -134,7 +133,7 @@ final class Exporter {
                     var b: CVPixelBuffer?
                     CVPixelBufferPoolCreatePixelBuffer(nil, pool, &b)
                     guard let b else { throw Failure.writer("Not enough memory for this size.") }
-                    GPU.context.render(frame(p, s, frameAt, size), to: b, bounds: CGRect(origin: .zero, size: size), colorSpace: GPU.sRGB)
+                    GPU.context.render(frame(p, s, frameAt, size), to: b, bounds: CGRect(origin: .zero, size: size), colorSpace: GPU.video)
                     let time = CMTime(value: CMTimeValue((Double(frameAt) * 60000 / s.fps).rounded()), timescale: 60000)
                     guard pixels!.append(b, withPresentationTime: time) else { throw writer.error ?? Failure.writer("") }
                 }

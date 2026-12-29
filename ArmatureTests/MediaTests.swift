@@ -151,7 +151,7 @@ final class MediaTests: XCTestCase {
         for f in ExportSettings.Format.allCases {
             let url = folder.appendingPathComponent("out-\(f.rawValue)" + (f.fileExtension.isEmpty ? "" : ".\(f.fileExtension)"))
             var last = 0.0
-            try e.export(p, ExportSettings(format: f, shortSide: 90, fps: 20), to: url) { XCTAssertGreaterThanOrEqual($0, last - 1e-9); last = $0 }
+            do { try e.export(p, ExportSettings(format: f, shortSide: 90, fps: 20), to: url) { XCTAssertGreaterThanOrEqual($0, last - 1e-9); last = $0 } } catch { XCTFail("\(f.rawValue): \(error)"); continue }
             XCTAssertEqual(last, 1)
             switch f {
             case .png: XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: url.path).count, 10)
@@ -162,6 +162,12 @@ final class MediaTests: XCTestCase {
                 XCTAssertEqual(a.tracks(withMediaType: .video).count, f.hasPicture ? 1 : 0, f.rawValue); XCTAssertEqual(a.tracks(withMediaType: .audio).count, 1, f.rawValue)
             }
         }
+        var clear = Project(name: "clear", width: 160, height: 90)
+        clear.edit(clear.root) { $0.layers = [Layer(name: "t", content: .text(TextSpec(size: 40)), duration: 0.2)] }
+        let see = folder.appendingPathComponent("clear.mov")
+        try e.export(clear, ExportSettings(format: .mov, shortSide: 90, fps: 20, transparent: true), to: see) { _ in }
+        let film = try XCTUnwrap(MediaStore(folder: folder).image(MediaRef(name: "c", file: "clear.mov", kind: .video, duration: 0.2, width: 160, height: 90), at: 0, scale: 1, mode: .nearest))
+        XCTAssertLessThan(Pixels(film, CGRect(x: 0, y: 0, width: 160, height: 90))[2, 2][3], 8, "an empty corner stays see-through")
         XCTAssertThrowsError(try e.export(Project(name: "empty"), ExportSettings(), to: folder.appendingPathComponent("no.mp4")) { _ in })
         e.cancel()
         let stopped = folder.appendingPathComponent("stopped.mp4")

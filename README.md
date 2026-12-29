@@ -12,7 +12,7 @@ A native video editor and character animator for iPhone and iPad, written from n
 - **Smart tools**: background removal, tracking, captions from speech, beat detection, upscaling, picture correction, object removal, reframing.
 - **Sound**: volume and pan keyframes, five-band equaliser, noise reduction, voice lift, reverb, echo, pitch.
 - **Seven layouts** you can rearrange, rename and keep. Switching never changes the project.
-- **Export**: MP4 (H.264, HEVC), ProRes MOV with transparency, GIF, PNG frames, sound only.
+- **Export**: MP4 (H.264, HEVC), MOV with transparency (ProRes where the device can encode it, HEVC otherwise), GIF, PNG frames, sound only.
 
 ## Honest limits
 

@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreImage
 import Metal
 
@@ -7,6 +8,11 @@ enum GPU {
     static let device: MTLDevice = MTLCreateSystemDefaultDevice()!
     static let queue: MTLCommandQueue = device.makeCommandQueue()!
     static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+    /// How values are stored in video files. Must match the Rec. 709 label they are written with, or films come out too light.
+    static let video = CVImageBufferCreateColorSpaceFromAttachments(rec709 as CFDictionary)?.takeRetainedValue() ?? CGColorSpace(name: CGColorSpace.itur_709)!
+    private static let rec709: [CFString: CFString] = [kCVImageBufferColorPrimariesKey: kCVImageBufferColorPrimaries_ITU_R_709_2, kCVImageBufferTransferFunctionKey: kCVImageBufferTransferFunction_ITU_R_709_2,
+                                                       kCVImageBufferYCbCrMatrixKey: kCVImageBufferYCbCrMatrix_ITU_R_709_2]
+    static let videoLabel = [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]
     static let context = CIContext(mtlCommandQueue: queue, options: [
         .workingColorSpace: sRGB, .workingFormat: CIFormat.RGBAh, .cacheIntermediates: false, .name: "Armature",
     ])

@@ -99,7 +99,7 @@ final class AppTests: XCTestCase {
         var seen: [[Float]] = []
         for s in UISound.allCases {
             let x = Sounds.samples(s)
-            XCTAssertLessThan(Double(x.count) / 44100, 1, s.rawValue)
+            XCTAssertLessThanOrEqual(Double(x.count) / 44100, 1, s.rawValue)
             XCTAssertTrue((0.05...0.71).contains(x.map(abs).max()!), s.rawValue)
             XCTAssertLessThan(abs(x.last!), 0.01, "\(s.rawValue) must not end in a click")
             XCTAssertFalse(seen.contains(x)); seen.append(x)

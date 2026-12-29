@@ -15,7 +15,7 @@ final class AssistantTests: XCTestCase {
             ("Remove the background and add an outline", [.background(.remove), .effect("alphaOutline", 1, t)]), ("blur the background", [.background(.blur)]), ("White background", [.background(.color(.white))]),
             ("Mute the music", [.volume(0, .sounds)]), ("volume 40%", [.volume(0.4, t)]), ("Make it vertical", [.reframe(1080, 1920)]), ("Add captions", [.captions]),
             ("make the character walk", [.character(.walk, 1)]), ("make her wave", [.character(.wave, 1)]), ("split here", [.split]), ("opacity 50%", [.opacity(0.5, t)]),
-            ("slide in from the left", [.slide(-1, 0, in: true, t)]), ("make everything darker", [.adjust("exposure", -0.525, .all)]), ("go to 2.5 seconds", [.seek(2.5)]),
+            ("slide in from the left", [.slide(-1, 0, in: true, t)]), ("make everything darker", [.adjust("exposure", -0.35 * 1.5, .all)]), ("go to 2.5 seconds", [.seek(2.5)]),
             ("Add the text “Summer” and make it rise word by word", [.addText("Summer", .rise, .word)]), ("add a title saying \"Fade in\"", [.addText("Fade in", nil, nil)]),
         ]
         for (s, want) in cases { let r = Request.parse(s); XCTAssertEqual(r.acts, want, s); XCTAssertEqual(r.unknown, [], s) }

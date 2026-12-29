@@ -300,7 +300,7 @@ private struct TabGroup: View {
             if panels.count > 1 || ui.arranging { tabs }
             PanelView(panel: current).frame(maxWidth: .infinity, maxHeight: .infinity).id(current)
                 .transition(reduce ? .opacity : entrance(current))
-                .distortionEffect(ShaderLibrary.sheet(.float2(400, 300), .float(bend)), maxSampleOffset: CGSize(width: 0, height: 40), isEnabled: bend > 0.001 && current != .preview)
+                .scaleEffect(x: 1 - bend * 0.05, y: 1 - bend * 0.09, anchor: .bottom)
                 .allowsHitTesting(!ui.arranging)
         }
         .background(Ink.panel).clipShape(Notched(cut: 9))

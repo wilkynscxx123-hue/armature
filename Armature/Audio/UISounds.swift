@@ -93,6 +93,9 @@ final class Sounds {
         let peak = out.map(abs).max() ?? 0
         if peak > 0.7 { for i in out.indices { out[i] *= 0.7 / peak } }
         let end = (out.lastIndex { abs($0) > 0.0004 } ?? 0) + 1
-        return Array(out[0..<max(441, end)])
+        // Fades out over the last 20 ms, so none ends in a click.
+        var x = Array(out[0..<max(441, end)]); let tail = min(882, x.count / 2)
+        for i in 0..<tail { x[x.count - 1 - i] *= Float(i) / Float(tail) }
+        return x
     }
 }
