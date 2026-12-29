@@ -62,6 +62,18 @@ final class ToolTests: XCTestCase {
         XCTAssertGreaterThan(px[(8 * 64 + 32) * 4 + 2], 200, "the first rows are the top of the picture"); XCTAssertGreaterThan(px[(56 * 64 + 32) * 4], 200)
     }
 
+    @MainActor func testReframingFillsTheNewShapeAndLeavesOverlaysSmall() async throws {
+        let file = try Library.writePNG(Doll.image(), to: folder), back = MediaRef(name: "b", file: file, kind: .image, width: 400, height: 640)
+        var p = Project(name: "", width: 400, height: 640); p.media = [back]
+        var logo = Layer(name: "logo", content: .media(back.id)); logo.transform.scaleX = Animated(0.2); logo.transform.scaleY = Animated(0.2); logo.transform.x = Animated(100)
+        p.edit(p.root) { $0.layers = [logo, Layer(name: "back", content: .media(back.id))] }
+        let store = EditorStore(p, library: nil, folder: folder)
+        let ok = await AITools.reframe(store, width: 640, height: 400); XCTAssertTrue(ok)
+        XCTAssertEqual(store.comp.width, 640); XCTAssertEqual(store.comp.layers[1].transform.scaleX.base, 1.6, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(abs(store.comp.layers[1].transform.y.base), (640 * 1.6 - 400) / 2 + 0.01, "no edge shows")
+        XCTAssertEqual(store.comp.layers[0].transform.scaleX.base, 0.125, accuracy: 0.001); XCTAssertEqual(store.comp.layers[0].transform.x.base, 160, accuracy: 0.01)
+    }
+
     func testModelsAreInTheApp() async throws {
         for n in ["BodyParts", "Upscaler"] { XCTAssertNotNil(Bundle.main.url(forResource: n, withExtension: "mlmodelc"), n) }
     }

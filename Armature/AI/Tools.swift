@@ -189,7 +189,12 @@ enum AITools {
     @discardableResult
     static func reframe(_ store: EditorStore, width: Double, height: Double, by author: EditorStore.Author = .you) async -> Bool {
         let frames = store.media, project = store.project
-        let layers = store.layers.filter { l in l.parent == nil && (l.mediaID.flatMap { project.mediaRef($0) }.map { $0.kind != .audio } ?? false) }
+        // Only what covers the canvas is refitted around its subject. Logos, cut-out figures and other overlays keep their place and proportion.
+        let canvas = store.comp, layers = store.layers.filter { l in
+            guard l.parent == nil, l.cutout == nil, let ref = l.mediaID.flatMap({ project.mediaRef($0) }), ref.kind != .audio else { return false }
+            let k = l.inset + l.duration / 2
+            return abs(ref.width * l.transform.scaleX.at(k)) > canvas.width * 0.85 && abs(ref.height * l.transform.scaleY.at(k)) > canvas.height * 0.85
+        }
         guard let paths = await store.run("Finding the subject", { progress, stop -> [UUID: [(Double, CGPoint)]] in
             var out: [UUID: [(Double, CGPoint)]] = [:]
             for (n, l) in layers.enumerated() {
