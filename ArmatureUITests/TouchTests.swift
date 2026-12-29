@@ -22,6 +22,12 @@ final class TouchTests: XCTestCase {
         sleep(1); snap("editor-text"); tap("close-project"); XCTAssertTrue(thing("project-Test film").waitForExistence(timeout: 12)); sleep(1); snap("home")
     }
 
+    func testTemplateBecomesAProject() {
+        start("-fresh", "-noopening"); tap("new-project"); app.swipeUp(); let t = thing("template-title")
+        XCTAssertTrue(t.waitForExistence(timeout: 8)); sleep(1); snap("templates"); t.tap(); XCTAssertTrue(t.isSelected); tap("create")
+        XCTAssertTrue(thing("add").waitForExistence(timeout: 12)); sleep(1); snap("template-editor"); XCTAssertGreaterThan(clips().count, 3)
+    }
+
     func testEveryWorkspaceKeepsTheProject() {
         openSample(); sleep(1); let before = clips(); XCTAssertEqual(before.count, 3); snap("layout-start")
         for n in ["Clips", "Effects", "Nodes", "Studio", "Character", "Pocket", "Motion"] {
