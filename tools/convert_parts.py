@@ -61,15 +61,39 @@ class Replay(torch.nn.Module):
         for k, i in enumerate(g.initializer):
             self.register_buffer(f"c{k}", torch.from_numpy(numpy_helper.to_array(i).copy())); self.names[i.name] = f"c{k}"
         self.numbers = {i.name: numpy_helper.to_array(i) for i in g.initializer}
+        # Uneven average pooling was exported as indexing in six dimensions, which Core ML refuses. It is two small matrix products.
+        made = {o: n for n in g.node for o in n.output}
+        source = next(n for n in g.node if n.op_type == "Transpose" and any(q.op_type == "GatherND" and self.back(q.input[0], made) is n for q in g.node)).input[0]
+        self.pool = {next(n for n in g.node if n.op_type == "Div").output[0]: 3, next(n for n in g.node if n.op_type == "ReduceMean" and not next((a.i for a in n.attribute if a.name == "keepdims"), 1)).output[0]: 6}
+        self.source = source
+        for k in self.pool.values():
+            w = torch.zeros(k, 32)
+            for i in range(k):
+                a, b = i * 32 // k, -(-(i + 1) * 32 // k); w[i, a:b] = 1 / (b - a)
+            self.register_buffer(f"pool{k}", w)
+        need, todo = set(), [g.output[0].name]
+        while todo:
+            o = todo.pop()
+            if o not in made or o in need: continue
+            need.add(o); todo += [source] if o in self.pool else [x for x in made[o].input if x]
+        self.nodes = [n for n in g.node if n.output[0] in need]
+        print("nodes", len(g.node), "->", len(self.nodes), "pooling", self.pool)
         odd = [n for n in g.node if n.op_type in ("Gather", "GatherND", "Where", "Resize", "ReduceMean", "Transpose", "Div", "Concat")]
         seen = collections.Counter()
         for n in odd:
             seen[n.op_type] += 1
             if seen[n.op_type] <= 2: print("node", n.op_type, {a.name: helper.get_attribute_value(a) for a in n.attribute}, [(x[-30:], self.numbers[x].shape, self.numbers[x].ravel()[:6].tolist()) if x in self.numbers else x[-30:] for x in n.input])
+    @staticmethod
+    def back(x, made):
+        n = made.get(x)
+        while n is not None and n.op_type in ("Relu", "Identity"): n = made.get(n.input[0])
+        return n
     def forward(self, x):
         v = {self.g.input[0].name: x}
         get = lambda n: v[n] if n in v else getattr(self, self.names[n])
-        for n in self.g.node:
+        for n in self.nodes:
+            if n.output[0] in self.pool:
+                w = getattr(self, f"pool{self.pool[n.output[0]]}"); v[n.output[0]] = torch.matmul(torch.matmul(w, v[self.source]), w.t()); continue
             a = {q.name: helper.get_attribute_value(q) for q in n.attribute}
             i, op = [get(q) if q else None for q in n.input], n.op_type
             def pads(t, value=0.0):
