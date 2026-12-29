@@ -347,7 +347,7 @@ private struct Landing: View {
     var body: some View {
         GeometryReader { g in
             Rectangle().fill(LinearGradient(colors: [.clear, .white.opacity(0.75), Ink.mark, .clear], startPoint: .leading, endPoint: .trailing)).frame(width: 90)
-                .keyframeAnimator(initialValue: -100.0, trigger: count) { v, x in v.offset(x: reduce ? -100 : x) } keyframes: { _ in
+                .keyframeAnimator(initialValue: -100.0, trigger: count) { [reduce] v, x in v.offset(x: reduce ? -100 : x) } keyframes: { _ in
                     KeyframeTrack { CubicKeyframe(-100, duration: 0.01); CubicKeyframe(min(g.size.width, 700) + 20, duration: 0.55); MoveKeyframe(-100) }
                 }
         }

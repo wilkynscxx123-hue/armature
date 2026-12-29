@@ -78,7 +78,7 @@ private struct Shake: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduce
     struct Pose { var x = 0.0, turn = 0.0, edge = 0.0 }
     func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: Pose(), trigger: trigger) { v, p in
+        content.keyframeAnimator(initialValue: Pose(), trigger: trigger) { [reduce] v, p in
             v.offset(x: reduce ? 0 : p.x).rotationEffect(.degrees(reduce ? 0 : p.turn))
                 .overlay { Notched().strokeBorder(Ink.playhead, lineWidth: 1.5).opacity(p.edge).allowsHitTesting(false) }
         } keyframes: { _ in
